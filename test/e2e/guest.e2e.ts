@@ -148,7 +148,7 @@ describe('guest mode: a few hours with a friend who is a guest too, and nobody e
     const { a, b, bHandle } = guestPair(relay);
     const aBrowser = await browser(relay, relay.loginLink(a));
     assert.deepEqual(relay.klatsch.guestSteps(a), { friend: true, message: false, ai: false });
-    assert.match((await aBrowser.get('/ui')).html, /Start here[\s\S]*class="done"[\s\S]*Open the chat[\s\S]*href="\/ui\/tokens">Connect/);
+    assert.match((await aBrowser.get('/ui')).html, /Start here[\s\S]*class="done"[\s\S]*Open the chat[\s\S]*href="\/ui\/tokens#ai-chat">How/);
     relay.klatsch.sendMessage(a, bHandle, 'Hi!');
     relay.agentToken(a);
     assert.deepEqual(relay.klatsch.guestSteps(a), { friend: true, message: true, ai: true });

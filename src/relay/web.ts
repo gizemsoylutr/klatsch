@@ -2345,7 +2345,7 @@ export function webRoutes(klatsch: Klatsch, secret: Buffer): Hono<Env> {
     return html`<section class="steps" aria-labelledby="steps-title"><h2 id="steps-title">${t.stepsTitle}</h2><ol>
         ${step(0, done.friend, button('/ui/friends/invite', t.steps[0]!.go, csrf, 'primary'))}
         ${step(1, done.message, friend ? html`<a class="button" href="/ui/chat/${encodeURIComponent(friend)}">${t.steps[1]!.go}</a>` : '')}
-        ${step(2, done.ai, html`<a class="button" href="/ui/tokens">${t.steps[2]!.go}</a>`)}
+        ${step(2, done.ai, html`<a class="button" href="/ui/tokens#ai-chat">${t.steps[2]!.go}</a>`)}
       </ol><p class="sample"><a href="/ui/sample">${ic('users', 15)} ${t.sampleLink} →</a></p></section>`;
   };
 
@@ -3413,43 +3413,55 @@ function tokensPage(tokens: TokenListing[], client: Pick, setup: { hosted: boole
   const picker = html`<nav class="seg" aria-label="${t.pickerLabel}">${(Object.keys(t.pick) as Pick[]).map(
     (name) => html`<a href="/ui/tokens?client=${name}"${name === client ? html` aria-current="true"` : ''}>${t.pick[name]}</a>`,
   )}</nav>`;
+  // What this page is for, first: ChatGPT and Claude in three steps. Coding tools and their tokens fold away below.
   return html`<div class="ph">
       <h1>${t.heading} <span>${t.connectedCount(tokens.filter(live).length)}</span></h1>
-      <form class="end" method="post" action="/ui/tokens">
-        <input type="hidden" name="csrf" value="${csrf}" /><input type="hidden" name="client" value="${client}" />
-        <button class="primary lg">${t.connect}</button>
-      </form>
     </div>
-    <p class="hint">${t.note}</p>
-    <div class="split">
-      <section class="sec">
-        <h2>${t.setupHeading}</h2>
-        ${picker}
-        <p class="hint">${setup.hosted ? t.setupHosted : t.setupLocal}</p>
-        ${connectCommands(client, setup.hosted ? hostedCommand(setup.url) : localCommand(setup.handle))}
-        ${setup.hosted ? html`<p class="hint">${t.setupBrowser(`npx klatsch connect --url ${setup.url}`)}</p>` : ''}
-      </section>
-      <section class="sec">
-        <h2>${t.listHeading}</h2>
-        ${tokens.length
-          ? html`<ul class="list">
-              ${tokens.map((token) => {
-                const state = token.revoked_at !== null ? t.revoked : live(token) ? t.live : t.expired;
-                const clients = token.clients.filter((name) => Object.hasOwn(t.clientNames, name)).map((name) => t.clientNames[name]);
-                return html`<li class="item">
-                  <span class="dot${live(token) ? ' live' : ''}" aria-hidden="true"></span>
-                  <div class="main">
-                    <span><span class="t">${token.name ?? t.fallbackLabel}</span> <span class="m">${state}</span></span>
-                    ${clients.length ? html`<span class="m">${clients.join(', ')}</span>` : ''}
-                    <span class="m">${t.dates(day(token.created_at), day(token.expires_at))}</span>
-                  </div>
-                  ${live(token) ? html`<div class="acts">${button(`/ui/tokens/${token.id}/revoke`, t.revoke, csrf, 'link')}</div>` : ''}
-                </li>`;
-              })}
-            </ul>`
-          : html`<p class="hint">${t.none}</p>`}
-      </section>
-    </div>`;
+    <p class="lead">${t.note}</p>
+    <section class="sec aisteps" aria-labelledby="ai-chat">
+      <h2 id="ai-chat">${t.chatHeading}</h2>
+      ${setup.hosted
+        ? html`<ol>
+            <li><span class="num">1</span><div><p>${t.chatSteps[0]}</p><code class="cmd copyable">${setup.url}/mcp</code></div></li>
+            <li><span class="num">2</span><div><p>${t.chatSteps[1]}</p></div></li>
+            <li><span class="num">3</span><div><p>${t.chatSteps[2]}</p></div></li>
+          </ol>
+          <p class="hint">${t.tryLine}</p>`
+        : html`<p class="hint">${t.chatLocal}</p>`}
+      <p class="hint">${ic('check', 14)} ${t.safe}</p>
+    </section>
+    <section class="sec">
+      <h2>${t.listHeading}</h2>
+      ${tokens.length
+        ? html`<ul class="list">
+            ${tokens.map((token) => {
+              const state = token.revoked_at !== null ? t.revoked : live(token) ? t.live : t.expired;
+              const clients = token.clients.filter((name) => Object.hasOwn(t.clientNames, name)).map((name) => t.clientNames[name]);
+              return html`<li class="item">
+                <span class="dot${live(token) ? ' live' : ''}" aria-hidden="true"></span>
+                <div class="main">
+                  <span><span class="t">${token.name ?? t.fallbackLabel}</span> <span class="m">${state}</span></span>
+                  ${clients.length ? html`<span class="m">${clients.join(', ')}</span>` : ''}
+                  <span class="m">${t.dates(day(token.created_at), day(token.expires_at))}</span>
+                </div>
+                ${live(token) ? html`<div class="acts">${button(`/ui/tokens/${token.id}/revoke`, t.revoke, csrf, 'link')}</div>` : ''}
+              </li>`;
+            })}
+          </ul>`
+        : html`<p class="hint">${t.none}</p>`}
+    </section>
+    <section class="sec coding">
+      <h2>${t.codingHeading}</h2>
+      <p class="hint">${t.codingWhy}</p>
+      ${picker}
+      <p class="hint">${setup.hosted ? t.setupHosted : t.setupLocal}</p>
+      ${connectCommands(client, setup.hosted ? hostedCommand(setup.url) : localCommand(setup.handle))}
+      ${setup.hosted ? html`<p class="hint">${t.setupBrowser(`npx klatsch connect --url ${setup.url}`)}</p>` : ''}
+      <form method="post" action="/ui/tokens">
+        <input type="hidden" name="csrf" value="${csrf}" /><input type="hidden" name="client" value="${client}" />
+        <button class="primary">${t.connect}</button>
+      </form>
+    </section>`;
 }
 
 /** One list of standing grants a person gave, each with its own Revoke. */

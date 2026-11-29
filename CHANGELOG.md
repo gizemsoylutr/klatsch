@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The Tokens page is now Your AI: what it is for in one line (the AIs that can write to your friends for you, and where to cut them off), how to add Klatsch as a connector in ChatGPT or Claude if you have not, the connected list with Disconnect, and coding tools (tokens) last. A guest's Start here points at the how-to.
 - Landing page redone, black and quiet: one large centred line, pill buttons, the apps it works in, an example of a message drafted in a chat app and read on a friend's phone, three feature cards with small drawings (Messages, Brew a reply, Circles), and hairline cards for privacy and the apps. It now tells what Klatsch is today: a messenger your AI can draft in, with circles.
 - Sign-in page: the ways in are full-width buttons, one under the other ("Continue with Google", "Continue with GitHub", "Continue with a passkey"), and email is the "Continue with Email →" link under them; the column is centred.
 - Guests: voice notes to each other (audio only, 5 MB a day, deleted with the guest; photos and documents still need an account); "Start here" on Home (bring a friend, say hi, ask from your AI), each step ticking itself off; and a read-only sample circle (rooms, Ask around, Picks) as a guest's Circles tab.

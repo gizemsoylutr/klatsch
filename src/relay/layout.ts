@@ -380,6 +380,14 @@ form.newcircle input:focus-visible { outline: none; }
 .settingsform .stack button { justify-self: start; }
 .settingsform h2 { font-size: 13px; font-weight: 600; color: var(--muted); }
 .settingsform .acts form { display: inline-flex; gap: 4px; align-items: center; }
+.ph + p.lead { font-size: 16px; line-height: 1.5; margin: 0 0 18px; max-width: 62ch; }
+/* Your AI: three numbered steps for ChatGPT and Claude; coding tools fold away. */
+section.aisteps ol { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 12px; }
+section.aisteps li { display: flex; gap: 12px; align-items: flex-start; }
+section.aisteps li > div { display: grid; gap: 8px; min-width: 0; }
+section.aisteps li p { margin: 0; }
+section.aisteps .num { width: 26px; height: 26px; flex-shrink: 0; border-radius: 999px; display: grid; place-items: center; font: 600 13px/1 var(--sans); background: var(--accent); color: #FFFFFF; }
+code.copyable { user-select: all; -webkit-user-select: all; cursor: text; word-break: break-all; }
 /* A guest's first steps on Home, and the sample circle's note. */
 section.steps { display: grid; gap: 12px; margin: 8px 0 20px; }
 section.steps h2 { font: 600 13px/1 var(--sans); color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }

@@ -25,11 +25,11 @@ test.describe.serial('tokens: create and revoke in the browser', () => {
   });
 
   test('Alice opens "Agent tokens" and clicks "Connect an agent"; the command is shown once', async () => {
-    await alice.goTo('Tokens');
-    await expect(alice.page).toHaveTitle('Agent tokens · Klatsch');
-    const created = await alice.click(alice.page.getByRole('button', { name: 'Connect an agent' }));
+    await alice.goTo('Your AI');
+    await expect(alice.page).toHaveTitle('Your AI · Klatsch');
+    const created = await alice.click(alice.page.getByRole('button', { name: 'Make a token' }));
     expect(created.status()).toBe(200);
-    const command = await alice.page.locator('code').innerText();
+    const command = await alice.page.locator('.sheet code, main code').last().innerText();
     const parts = command.match(/^claude mcp add --scope local --transport http klatsch (\S+)\/mcp --header "Authorization: Bearer (klt_[\w-]+)"$/);
     expect(parts, command).not.toBeNull();
     expect(parts![1]).toBe(relay.base);
@@ -38,7 +38,7 @@ test.describe.serial('tokens: create and revoke in the browser', () => {
   });
 
   test('Alice picks Codex, then Copilot, on the Tokens page; each shows its own connect command', async () => {
-    await alice.click(alice.page.getByRole('link', { name: 'Back to your agent tokens' }));
+    await alice.click(alice.page.getByRole('link', { name: 'Back to Your AI' }));
     const picker = alice.page.getByRole('navigation', { name: 'Agent client' });
     await alice.click(picker.getByRole('link', { name: 'Codex' }));
     await expect(picker.getByRole('link', { name: 'Codex' })).toHaveAttribute('aria-current', 'true');
@@ -62,18 +62,18 @@ test.describe.serial('tokens: create and revoke in the browser', () => {
   });
 
   test('Alice clicks Revoke; the token is revoked and the agent is shut out', async () => {
-    const revoked = await alice.click(alice.page.locator('.item').getByRole('button', { name: 'Revoke' }));
+    const revoked = await alice.click(alice.page.locator('.item').getByRole('button', { name: 'Disconnect' }));
     expect(revoked.status()).toBe(200);
     expect(alice.page.url()).toBe(`${relay.base}/ui/tokens`);
     await expect(alice.page.locator('.item')).toContainText('revoked');
-    await expect(alice.page.getByRole('button', { name: 'Revoke' })).toHaveCount(0);
+    await expect(alice.page.getByRole('button', { name: 'Disconnect' })).toHaveCount(0);
     await alice.shot('tokens-revoked.png');
     expect(unauthorized(await aliceAgent.call('inbox').catch((error: unknown) => error)), 'the agent gets 401').toBe(true);
   });
 
   test('someone in no circle clicks "Connect an agent" and is told why not', async () => {
     await dave.open(`${relay.base}/ui/tokens`);
-    const refused = await dave.click(dave.page.getByRole('button', { name: 'Connect an agent' }));
+    const refused = await dave.click(dave.page.getByRole('button', { name: 'Make a token' }));
     expect(refused.status()).toBe(409);
     await expect(dave.page.getByText('You are in no circle, so an agent would have nothing to do.')).toBeVisible();
     await expect(dave.page.locator('code')).toHaveCount(0);

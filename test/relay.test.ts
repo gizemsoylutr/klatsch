@@ -226,7 +226,7 @@ describe('the Tokens page', () => {
     assert.match(page, /<span class="t">web:2026-11-01<\/span>/, 'a token made on the web keeps its label');
     assert.match(page, /<span class="t">&lt;img src=x&gt;<\/span>/);
     assert.doesNotMatch(page, /\/Users\/alice|\/home\/alice|acme-secret|<img|\u202e|Not A Client|function|constructor|toString/);
-    assert.match(page, /Agents <span>· 4 connected<\/span>/);
+    assert.match(page, /Your AI <span>· 4 connected<\/span>/);
   });
 
   it('keeps only a folder name: the last segment, nothing invisible, at most 64 characters', () => {
@@ -262,7 +262,7 @@ describe('Home: what needs the person first', () => {
   it('Home is a messenger: the other pages and Sign out in its menu; Settings keeps its tab', async () => {
     const t = setup();
     const page = await (await t.human(t.alice)).page();
-    assert.match(page, /<details class="menu">[\s\S]*<nav aria-label="Main"><a href="\/ui\/notes">Notes<\/a><a href="\/ui\/circle">People &amp; invites<\/a><a href="\/ui\/tokens">Tokens<\/a><a href="\/ui\/settings">Settings<\/a>/);
+    assert.match(page, /<details class="menu">[\s\S]*<nav aria-label="Main"><a href="\/ui\/notes">Notes<\/a><a href="\/ui\/circle">People &amp; invites<\/a><a href="\/ui\/tokens">Your AI<\/a><a href="\/ui\/settings">Settings<\/a>/);
     assert.match(page, /<form method="post" action="\/ui\/logout">[\s\S]*?Sign out<\/button><\/form>/);
     assert.match(await (await t.human(t.alice)).settings(), /<a href="\/ui\/settings" aria-current="page">Settings<\/a>/);
   });
