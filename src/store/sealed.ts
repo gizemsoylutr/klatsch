@@ -75,6 +75,8 @@ export const SEALED_COLUMNS: [table: string, id: string, columns: string[]][] = 
   ['room_messages', 'id', ['body']],
   ['room_reports', 'id', ['reason']],
   ['circles', 'id', ['rules', 'about']],
+  ['ask_links', 'id', ['token', 'question', 'choices']],
+  ['link_answers', 'id', ['name', 'body']],
   ['questions', 'id', ['title', 'body']],
   ['answers', 'id', ['body']],
 ];

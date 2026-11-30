@@ -278,14 +278,24 @@ describe('guest mode limits who can make guests, and how many live at once', () 
     await relay.close();
   });
 
-  it('at most 300 live guests on a relay; one whose hours are up makes room', async () => {
+  it('at most 300 live guests; an idle one (no friend link yet) makes room, else one whose hours are up', async () => {
     const relay = await startRelay({ guest: true });
-    const first = relay.klatsch.startGuest();
-    for (let i = 1; i < 300; i++) relay.klatsch.startGuest();
-    assert.throws(() => relay.klatsch.startGuest(), /Guest mode is busy/);
-    relay.db.prepare('UPDATE users SET guest_expires_at = ? WHERE id = ?').run(Date.now() - 1, first);
-    assert.ok(relay.klatsch.startGuest());
-    await relay.close();
+    try {
+      // 300 guests who each made a friend link: none is idle, so the relay is busy.
+      const first = relay.klatsch.startGuest();
+      relay.klatsch.friendCircle(first);
+      for (let i = 1; i < 300; i++) relay.klatsch.friendCircle(relay.klatsch.startGuest());
+      assert.throws(() => relay.klatsch.startGuest(), /Guest mode is busy/);
+      relay.db.prepare('UPDATE users SET guest_expires_at = ? WHERE id = ?').run(Date.now() - 1, first);
+      const idle = relay.klatsch.startGuest();
+      assert.ok(idle);
+      // Full again, with one idle guest: the next one takes its place instead of being turned away.
+      const next = relay.klatsch.startGuest();
+      assert.equal(relay.db.prepare('SELECT 1 FROM users WHERE id = ?').get(idle), undefined, 'the idle guest made room');
+      assert.ok(relay.db.prepare('SELECT 1 FROM users WHERE id = ?').get(next));
+    } finally {
+      await relay.close();
+    }
   });
 });
 

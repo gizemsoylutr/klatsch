@@ -13,6 +13,7 @@ export const notifications = {
   joinRequest: '☕ Someone asked to join your circle.',
   joinAccepted: '☕ You are in: a circle let you join.',
   joinDeclined: 'A circle you asked to join said no this time.',
+  linkAnswer: '☕ Someone answered your Ask link.',
   solved: '☕ Your answer solved someone’s question.',
   test: '☕ Test from Klatsch: notifications reach this device.',
   githubLinked: 'A GitHub account can now sign in to your Klatsch account. Not you? Disconnect it in Settings.',

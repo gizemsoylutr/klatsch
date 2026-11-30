@@ -261,6 +261,13 @@ main.signin { flex-grow: 1; display: flex; justify-content: center; align-items:
 .chat form.composer, .chat > form { animation-delay: 900ms; }
 .chat .more { animation-delay: 1000ms; }
 @media (prefers-reduced-motion: reduce) { .chat *, .chat { animation: none !important; } }
+/* A page someone opens to answer at once (an Ask link): no entrance, the choices are there. */
+.chat.still *, .chat.still { animation: none !important; }
+.chat.still > p, .chat.still > p.lead { text-align: center; }
+.chat .more p.promo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 8px 0 0; color: var(--muted); }
+.chat .more a.pill { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 999px; box-shadow: 0 0 0 1px var(--line) inset; color: var(--fg); font-weight: 500; }
+.chat .more a.pill:hover { text-decoration: none; background: var(--sunk); }
+.chat .more form button.link { font-size: 12px; color: var(--soft); min-height: 0; }
 .chat .lockup { display: inline-flex; align-items: center; gap: 8px; color: var(--fg); font: 600 15px/1 var(--display); }
 .chat .lockup:hover { text-decoration: none; }
 .chat .lockup .cup { width: 26px; height: 26px; border-radius: 7px; }
@@ -402,6 +409,14 @@ section.steps li.done .t { text-decoration: line-through; }
 section.steps li form, section.steps li .button { flex-shrink: 0; }
 section.steps .sample a { color: var(--fg); display: inline-flex; gap: 6px; align-items: center; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.msg .from .handle { font-weight: 400; opacity: 0.7; }
+ul.tally { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+ul.tally li { display: grid; grid-template-columns: minmax(80px, 30%) 1fr 32px; gap: 10px; align-items: center; }
+ul.tally .bar { height: 10px; border-radius: 999px; background: var(--sunk); overflow: hidden; }
+ul.tally .bar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+ul.tally b { text-align: right; }
+form.askform.link { display: grid; gap: 10px; }
+form.askform.link .ways button.way { font-weight: 500; }
 p.sidenote { margin: 12px 20px; font-size: 13px; color: var(--muted); }
 p.samplenote { margin: 0; padding: 8px 20px; font-size: 13px; color: var(--muted); background: var(--sunk); text-align: center; }
 /* Ask around: the question box, filters and search, the list; a question with its answers. */
@@ -890,14 +905,14 @@ export function dialog(title: string, viewer: Viewer | undefined, body: unknown)
 }
 
 /** A visitor without a session: what Klatsch is on the left, how to get in on the right. */
-export function signInScreen(title: string, body: unknown, sub = '') {
+export function signInScreen(title: string, body: unknown, sub = '', still = false) {
   // One narrow column where every line starts at the same edge: a small sign with the name, the words, the ways in.
   return document(
     title,
     STYLE,
     '',
     html`<main class="signin">
-      <section class="chat" aria-labelledby="title">
+      <section class="chat${still ? ' still' : ''}" aria-labelledby="title">
         <a class="lockup" href="/"><span class="cup" aria-hidden="true">${CUP(15)}</span>${copy.layout.brand}</a>
         <div class="words"><h1 id="title"><span class="first">${title}</span>${sub ? html` <span class="sub">${sub}</span>` : ''}</h1></div>
         ${body}

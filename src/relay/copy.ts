@@ -690,6 +690,43 @@ export const copy = {
     unpick: 'Take out of Picks',
   },
 
+  /** Ask links: a question anyone with the link answers, without an account. */
+  links: {
+    title: 'Ask links',
+    menu: 'Ask links',
+    lead: 'Ask anyone, even people without Klatsch. Make a link, send it in WhatsApp, a group or a mail; they answer in a tap, no account. Your AI can read the answers.',
+    question: 'Your question',
+    questionPlaceholder: 'Which evening works for dinner next week?',
+    choices: 'Choices (optional, one per line)',
+    choicesPlaceholder: 'Tuesday\nWednesday\nThursday',
+    make: 'Make a link',
+    none: 'No links yet.',
+    answers: (n: number) => (n === 1 ? '1 answer' : `${n} answers`),
+    open: 'open',
+    closed: 'closed',
+    copyHint: 'Copy the link and send it wherever your people are:',
+    close: 'Close the link',
+    noAnswers: 'No answers yet. Send the link around.',
+    someone: 'Someone',
+    back: 'All Ask links',
+    // The page anyone with the link sees.
+    asks: (name: string) => `${name} asks you`,
+    via: 'Answer in a tap. No account, no app.',
+    orWrite: 'Or write an answer',
+    write: 'Your answer',
+    name: 'Your name (optional)',
+    send: 'Send',
+    thanks: 'Thanks. Your answer is in.',
+    thanksLine: (name: string) => `${name} sees it. You can change it on this page until the link closes.`,
+    change: 'Change my answer',
+    closedTitle: 'This link is closed',
+    closedLine: 'It no longer takes answers.',
+    promo: 'Your AI can ask people too.',
+    promoLink: 'Try Klatsch',
+    report: 'Report this link',
+    reported: 'Thanks. The link is reported to the people who run Klatsch.',
+  },
+
   /** Explore: circles listed by their owners; asking to join. */
   explore: {
     title: 'Explore circles',

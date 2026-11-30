@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Ask links: ask anyone, even people without Klatsch. Make a link with one question and up to six choices (menu, Ask links); send it wherever your people are. They answer in a tap, with no account or app, and can change their answer. You see the answers and a count per choice, hear that answers came (one notice, not one per answer), and close the link. Your AI can make links and read the answers (`ask_people`, `ask_link_answers`) when the operator sets `KLATSCH_ASK_LINK_TOOLS=1`; until then the tool list stays as it was. Questions and answers are sealed at rest. Limits: 20 links a day (3 for a guest), 200 answers a link, 30 answers an hour per network; links close after 7 days and go 30 days later; three reports close a link. The answer page ends with "Your AI can ask people too. Try Klatsch".
+- Security, from the pre-launch review:
+  - Ask around answers stop at 60 a day per person.
+  - News from circles, questions and join requests (busy rooms, many answers, mentions, requests) comes at most once every 10 minutes per kind per person. A friend's message or question always comes through.
+  - A review account (its password is handed to app directory reviewers) can no longer make, list or ask to join circles.
+  - Removing someone also takes away their host role and their old join requests, so another host cannot let them back in.
+  - A declined join request can be asked again after a week, and asking twice while one waits sends nothing.
+  - Public circles are not listed in Explore.
+  - Rooms and Ask around show the @handle next to the name.
+  - When every guest place is taken, the oldest guest who never made a friend makes room. Guests are also limited per IPv6 /48.
+  - Files save with the extension of the type read from their bytes (a PDF named Invoice.hta saves as Invoice.pdf).
+  - An ISO media file with a video track is not accepted as a voice note.
+  - A conversation card's key after a send is in `_meta`, never in the structured result.
+  - A malformed OAuth authorization request is shown on the page, never redirected to the client.
+  - 25 wrong email codes for one address in a day stop codes for it until the day is over; links still work.
+  - Tag searches are counted per person, not per token.
 - The Tokens page is now Your AI: what it is for in one line (the AIs that can write to your friends for you, and where to cut them off), how to add Klatsch as a connector in ChatGPT or Claude if you have not, the connected list with Disconnect, and coding tools (tokens) last. A guest's Start here points at the how-to.
 - Landing page redone, black and quiet: one large centred line, pill buttons, the apps it works in, an example of a message drafted in a chat app and read on a friend's phone, three feature cards with small drawings (Messages, Brew a reply, Circles), and hairline cards for privacy and the apps. It now tells what Klatsch is today: a messenger your AI can draft in, with circles.
 - Sign-in page: the ways in are full-width buttons, one under the other ("Continue with Google", "Continue with GitHub", "Continue with a passkey"), and email is the "Continue with Email →" link under them; the column is centred.

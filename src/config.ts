@@ -24,6 +24,11 @@ export interface Config {
   operator?: Operator;
   /** "Try it without an account": a guest for a few hours whose only friend is the demo friend. Off unless set. */
   guest?: boolean;
+  /**
+   * Ask links' agent tools (`ask_people`, `ask_link_answers`). The pages work without it; the tools are off unless set,
+   * so a chat app directory's review sees the tool list it approved until the operator turns them on.
+   */
+  askLinkTools?: boolean;
 }
 
 export interface Google {
@@ -66,6 +71,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     ...(overrides.google ? { google: overrides.google } : {}),
     ...(overrides.operator ? { operator: overrides.operator } : {}),
     ...(overrides.guest ? { guest: true } : {}),
+    ...(overrides.askLinkTools ? { askLinkTools: true } : {}),
   };
 }
 
@@ -96,6 +102,7 @@ export function envConfig(env: NodeJS.ProcessEnv): Partial<Config> {
     ...(github ? { github } : {}),
     ...(google ? { google } : {}),
     ...(pick('KLATSCH_GUEST') === '1' ? { guest: true } : {}),
+    ...(pick('KLATSCH_ASK_LINK_TOOLS') === '1' ? { askLinkTools: true } : {}),
   };
 }
 

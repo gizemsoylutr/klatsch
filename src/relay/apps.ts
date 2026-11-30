@@ -626,6 +626,7 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
             return;
           }
           const sc = result.structuredContent || {};
+          const next = (result._meta || {})['dev.klatsch/card'];
           if (typeof sc.link === 'string') { showLink(sc.message || 'Your link', sc.link); return; }
           // An answer sent: the card shows the question, the answer, and the reply when it comes.
           if (sc.answered) {
@@ -635,8 +636,8 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
             return;
           }
           // A message sent: the card becomes the conversation, so the friend's reply shows up here as it comes.
-          if (sc.card && sc.card.chat) {
-            renderChat(sc.card, sc.message || 'Sent.');
+          if (next && next.chat) {
+            renderChat(next, sc.message || 'Sent.');
             app.updateModelContext({ content: [{ type: 'text', text: 'Klatsch: ' + (sc.message || 'Sent.') + ' The card now shows the conversation; a reply appears there.' }] }).catch(() => {});
             return;
           }

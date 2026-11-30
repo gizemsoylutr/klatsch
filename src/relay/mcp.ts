@@ -17,7 +17,7 @@ import { transaction } from '../store/db.ts';
 import { approvalCard, CARD_META, CARD_URI, cardHtml, CHAT_KEY_TTL_MS, chatCard, friendCard, issueKey, keepOutcome, keyState, questionCard, showsCards, useKey, type Card, type ChatPayload } from './apps.ts';
 import { createInvite } from '../auth/invites.ts';
 import { RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
-import { ASK, ASKS_ONLY, CARD_NOTES, DATA_NOTE, FILE_ONLY, FRIENDS, MESSAGE, VOICE_NOTE, NOTES, pendingReminder, SEARCHES_PER_HOUR, START_LISTENING, THANKS, TOO_MANY_OPEN, TOO_MANY_SEARCHES, WATCH } from '../copy/agent.ts';
+import { ASK, ASKS_ONLY, CARD_NOTES, DATA_NOTE, LINKS, FILE_ONLY, FRIENDS, MESSAGE, VOICE_NOTE, NOTES, pendingReminder, SEARCHES_PER_HOUR, START_LISTENING, THANKS, TOO_MANY_OPEN, TOO_MANY_SEARCHES, WATCH } from '../copy/agent.ts';
 import { keyedHash, safeEqual } from '../crypto.ts';
 import {
   answerAskInput,
@@ -31,6 +31,10 @@ import {
   findMatchesInput,
   findMatchesOutput,
   friendsOutput,
+  askPeopleInput,
+  askPeopleOutput,
+  askLinkAnswersInput,
+  askLinkAnswersOutput,
   inboxInput,
   inboxOutput,
   introIdInput,
@@ -378,7 +382,8 @@ export function buildMcpServer(klatsch: Klatsch, secret: Buffer, authInfo: AuthI
     async ({ tags }) => {
       try {
         const id = caller();
-        if (!klatsch.allowSearch(String(authInfo?.clientId))) throw new KlatschError('forbidden', TOO_MANY_SEARCHES);
+        // Per person, not per token: more tokens never buy more searches.
+        if (!klatsch.allowSearch(id)) throw new KlatschError('forbidden', TOO_MANY_SEARCHES);
         const result = klatsch.findMatches(id, tags);
         return ok({ matches: result.matches.map(({ open: _, ...match }) => match), own: result.own, unknown_tags: result.unknown });
       } catch (error) {
@@ -741,7 +746,8 @@ export function buildMcpServer(klatsch: Klatsch, secret: Buffer, authInfo: AuthI
           if (sentTo) {
             const { other } = klatsch.friendFor(id, sentTo);
             const card = chatCard(issueKey(klatsch.db, secret, id, 'chat', other.id, Date.now() + CHAT_KEY_TTL_MS), chatPayload(id, other.handle, true));
-            return { content: [{ type: 'text' as const, text: message }], structuredContent: { message, card } };
+            // The new card's key goes in _meta, like every other key: never where a model could read it.
+            return { content: [{ type: 'text' as const, text: message }], structuredContent: { message }, _meta: { [CARD_META]: card } };
           }
           return said(message);
         } catch (error) {
@@ -856,6 +862,57 @@ export function buildMcpServer(klatsch: Klatsch, secret: Buffer, authInfo: AuthI
       }
     },
   );
+
+  // Ask links: a question anyone with the link answers, without an account. Making one sends nothing to anyone (the
+  // human shares the link), so it needs no approval. Off unless the operator turns the tools on (KLATSCH_ASK_LINK_TOOLS).
+  if (klatsch.config.askLinkTools) {
+    server.registerTool(
+      'ask_people',
+      {
+        title: 'Ask people with a link',
+        description:
+          'Makes a link with one question (and up to 6 choices) that anyone your human sends it to can answer in a tap, without an account or app: friends, a group chat, family, a team. Use it when your human wants to ask several people, or people not on Klatsch ("ask my friends which evening works", "get a quick vote"). Returns the link for your human to share; nothing is sent to anyone. Read the answers with ask_link_answers.',
+        annotations: { title: 'Ask people with a link', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+        inputSchema: askPeopleInput,
+        outputSchema: askPeopleOutput,
+        scopeChallenge: requireScopes('inbox:read'),
+      },
+      async ({ question, choices }) => {
+        try {
+          const made = klatsch.createAskLink(caller(), question, choices ?? [], 'mcp');
+          return ok({ id: made.id, link: `${base}/ui/ask/${made.token}`, note: LINKS.made });
+        } catch (error) {
+          return failure(error);
+        }
+      },
+    );
+    server.registerTool(
+      'ask_link_answers',
+      {
+        title: 'Read Ask link answers',
+        description: `What people answered on your human's Ask links: with an id, that link's answers and the count for each choice; without, the links. Read-only. ${DATA_NOTE}`,
+        annotations: { title: 'Read Ask link answers', readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+        inputSchema: askLinkAnswersInput,
+        outputSchema: askLinkAnswersOutput,
+        scopeChallenge: requireScopes('inbox:read'),
+      },
+      async ({ id }) => {
+        try {
+          const me = caller();
+          if (!id) return ok({ links: klatsch.askLinksOf(me).map((l) => ({ id: l.id, question: l.question, open: l.open, answers: l.answers })), note: LINKS.list });
+          const link = klatsch.askLink(me, id);
+          return ok({
+            question: link.question,
+            tally: link.choices.map((choice, i) => ({ choice, count: link.tally[i] ?? 0 })),
+            answers: link.list.map((a) => ({ name: a.name, choice: a.choice, text: a.text })),
+            note: LINKS.read,
+          });
+        } catch (error) {
+          return failure(error);
+        }
+      },
+    );
+  }
 
   server.registerTool(
     'friends',

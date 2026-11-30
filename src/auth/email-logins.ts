@@ -35,6 +35,8 @@ const KNOWN_PER_ADDRESS_HOUR = 5;
 const KNOWN_PER_ADDRESS_DAY = 15;
 /** Wrong codes a link takes before it is dead, its link too: 5 in a million per mail. */
 export const CODE_TRIES = 5;
+/** Wrong codes one address takes in a day, over all its links, before codes stop working for it (links still do). */
+export const CODE_FAILS_PER_ADDRESS_DAY = 25;
 
 /** What a link for an address nobody here has was asked for at: an invite (by id, never its token) or a public join link. */
 export interface JoinRef {
@@ -164,11 +166,15 @@ export function claimEmailLoginByCode(db: Db, secret: Buffer, browsers: string[]
   const now = Date.now();
   const row = db
     .prepare(
-      `SELECT hash, code_hash, code_tries FROM email_logins WHERE nonce_hash IN (${keys.map(() => '?').join(', ')}) AND used_at IS NULL AND expires_at > ?
+      `SELECT hash, email, code_hash, code_tries FROM email_logins WHERE nonce_hash IN (${keys.map(() => '?').join(', ')}) AND used_at IS NULL AND expires_at > ?
        ORDER BY created_at DESC, rowid DESC LIMIT 1`,
     )
-    .get(...keys, now) as { hash: string; code_hash: string | null; code_tries: number } | undefined;
+    .get(...keys, now) as { hash: string; email: string; code_hash: string | null; code_tries: number } | undefined;
   if (!row || row.code_tries >= CODE_TRIES) return undefined;
+  // Wrong codes for one address, over all its links in a day: past that, only the link in the mail signs in, so
+  // guessing from many browsers never adds up to a real chance at someone's account.
+  const failed = db.prepare('SELECT coalesce(sum(code_tries), 0) AS n FROM email_logins WHERE email = ? AND created_at > ?').get(row.email, now - DAY) as { n: number };
+  if (failed.n >= CODE_FAILS_PER_ADDRESS_DAY) return undefined;
   if (!row.code_hash || !safeEqual(row.code_hash, codeHash(secret, row.hash, code))) {
     db.prepare('UPDATE email_logins SET code_tries = code_tries + 1 WHERE hash = ?').run(row.hash);
     return undefined;

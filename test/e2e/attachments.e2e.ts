@@ -34,7 +34,7 @@ describe('attachments: a photo with the question, a voice note with the answer, 
     assert.ok((await aliceBrowser.upload(`/ui/asks/${askId}/attach`, [{ name: 'plant.txt', bytes: PNG, type: 'text/plain' }])).status < 400);
     const [file] = relay.klatsch.attachmentsOf(alice, askId);
     assert.equal(file!.mime, 'image/png');
-    assert.equal(file!.name, 'plant.txt');
+    assert.equal(file!.name, 'plant.png', 'saved with the extension of what it is');
     const stored = relay.db.prepare('SELECT data, name FROM attachments WHERE id = ?').get(file!.id) as { data: Uint8Array; name: string };
     assert.ok(!Buffer.from(stored.data).includes(Buffer.from(PNG.subarray(0, 8))), 'sealed at rest');
     assert.match((await eveBrowser.get('/ui')).html, new RegExp(`href="/ui/attachments/${file!.id}"`));

@@ -152,6 +152,8 @@ The relay then also connects out to `oauth2.googleapis.com`. While the consent s
 
 `KLATSCH_GUEST=1` adds "Try it without an account" to the landing and sign-in pages. One click makes a guest for five hours. It makes a friend link; a friend who opens it joins as a guest with one click, and the two write to each other. Guests and accounts never meet: a guest's link joins guests only, and a guest joins no account's link or circle. A guest cannot add an email address, passkey, GitHub or Google, or send files; it sends at most 30 messages and 5 questions and makes at most 3 friend links. It can connect a chat app or an agent, and their tokens go with it. When its hours are up, the next request deletes it with its circles and everything in them. One network makes at most 3 guests an hour and 10 a day, and at most 300 live at once.
 
+`KLATSCH_ASK_LINK_TOOLS=1` turns on the agent tools for Ask links, `ask_people` and `ask_link_answers`. Ask links themselves (the menu page, and the answer page anyone with a link opens) work without it. The tools are off by default so that a chat app directory that reviewed your tool list sees the same list until you choose to add them.
+
 ## Privacy and terms pages (optional)
 
 A relay open to other people needs a privacy notice, and Google asks for both links before it publishes a sign-in. Set `KLATSCH_OPERATOR_NAME`, `KLATSCH_OPERATOR_EMAIL` and `KLATSCH_OPERATOR_PROCESSORS` (one sentence naming who hosts, backs up and mails for you) in `.env`, and the relay serves `/privacy` and `/terms`, linked from its landing page. Without them, the pages do not exist.

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "description": "The link's id. Without it: your human's links, newest first, with how many answered.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

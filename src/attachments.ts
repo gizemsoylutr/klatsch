@@ -33,9 +33,17 @@ export function sniff(bytes: Uint8Array): AttachmentKind | undefined {
   if (at(bytes, 4, 'ftyp')) {
     const brand = String.fromCharCode(...bytes.subarray(8, 12));
     // iso5/iso6/mp41: what a browser's own recorder writes (Safari's voice notes).
-    if (['M4A ', 'M4B ', 'mp42', 'mp41', 'isom', 'iso5', 'iso6', 'dash'].includes(brand)) return { mime: 'audio/mp4', kind: 'audio' };
+    // A video track ('vide' handler) is not a voice note: refused, since it would be served and counted as audio.
+    if (['M4A ', 'M4B ', 'mp42', 'mp41', 'isom', 'iso5', 'iso6', 'dash'].includes(brand) && !hasVideoTrack(bytes)) return { mime: 'audio/mp4', kind: 'audio' };
   }
   return undefined;
+}
+
+/** Whether an ISO media file declares a video track: a 'hdlr' box whose handler type is 'vide'. */
+function hasVideoTrack(bytes: Uint8Array): boolean {
+  const text = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('latin1');
+  for (let at = text.indexOf('hdlr'); at !== -1; at = text.indexOf('hdlr', at + 4)) if (text.slice(at + 12, at + 16) === 'vide') return true;
+  return false;
 }
 
 /** A file name to show: printable, short, no path; the type's own extension when it had none. */
@@ -43,5 +51,13 @@ export function cleanName(name: string, kind: AttachmentKind): string {
   const base = name.split(/[\\/]/).pop() ?? '';
   const printable = [...base.normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}"]/gu, '').trim()].slice(0, 80).join('');
   const fallback = { image: 'image', audio: 'voice note', pdf: 'document' }[kind.kind];
-  return printable || fallback;
+  // The extension is always the one of the type read from the bytes: a PDF named "Invoice.hta" saves as Invoice.pdf,
+  // so a file that is two things at once never opens as the other one on someone's computer.
+  const stem = (printable || fallback).replace(/\.[^.]{1,12}$/, '') || fallback;
+  return `${stem}.${EXTENSIONS[kind.mime] ?? 'bin'}`;
 }
+
+const EXTENSIONS: Record<string, string> = {
+  'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'application/pdf': 'pdf',
+  'audio/mpeg': 'mp3', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/webm': 'webm', 'audio/mp4': 'm4a',
+};

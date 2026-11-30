@@ -883,4 +883,31 @@ export const migrations: string[] = [
     PRIMARY KEY (circle_id, user_id)
   );
   `,
+  // Ask links: a question a person (or their AI) asks anyone with the link, answered without an account.
+  `
+  CREATE TABLE ask_links (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id),
+    token_hash TEXT NOT NULL UNIQUE,
+    token TEXT NOT NULL,
+    question TEXT NOT NULL,
+    choices TEXT,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    closed_at INTEGER,
+    reports INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX ask_links_by_owner ON ask_links (owner_id, created_at);
+  CREATE TABLE link_answers (
+    id TEXT PRIMARY KEY,
+    link_id TEXT NOT NULL REFERENCES ask_links(id),
+    browser_hash TEXT NOT NULL,
+    name TEXT,
+    choice INTEGER,
+    body TEXT,
+    created_at INTEGER NOT NULL,
+    UNIQUE (link_id, browser_hash)
+  );
+  CREATE INDEX link_answers_by_link ON link_answers (link_id, created_at);
+  `,
 ];

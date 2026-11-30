@@ -46,7 +46,7 @@ describe('circles: rooms, hosts, rules and reports', () => {
   it('members write in general; only hosts in announcements; the room shows who wrote', async () => {
     assert.equal((await bobB.post(`/ui/c/${circle}/r/${general}`, { text: 'Anyone seen MMPUR_CONF/026?' })).status, 303);
     const page = (await carolB.get(`/ui/c/${circle}/r/${general}`)).html;
-    assert.match(page, /<span class="m from">Bob<\/span>[\s\S]*?Anyone seen MMPUR_CONF\/026\?/);
+    assert.match(page, /<span class="m from">Bob <span class="handle">@bob<\/span><\/span>[\s\S]*?Anyone seen MMPUR_CONF\/026\?/);
     assert.ok((await bobB.post(`/ui/c/${circle}/r/${news}`, { text: 'Hi all' })).status >= 400, 'only hosts announce');
     assert.match((await bobB.get(`/ui/c/${circle}/r/${news}`)).html, /Only hosts write in an announcements room\./);
     assert.equal((await gizemB.post(`/ui/c/${circle}/r/${news}`, { text: 'Welcome!' })).status, 303);

@@ -82,7 +82,7 @@ describe('OAuth: an app connects as the person’s agent after they approve it, 
     assert.equal(client.token_endpoint_auth_method, 'none');
   });
 
-  it('an unknown app or an unregistered redirect is shown on the page and never followed', async () => {
+  it('an unknown app, an unregistered redirect or a malformed request is shown on the page and never followed', async () => {
     const v = verifier();
     const common = { response_type: 'code', code_challenge: challengeOf(v), code_challenge_method: 'S256', state: 's1' };
     await visitor.go(relay.loginLink(alice));
@@ -92,9 +92,15 @@ describe('OAuth: an app connects as the person’s agent after they approve it, 
     const elsewhere = await visitor.go(authorizeUrl({ ...common, client_id: clientId, redirect_uri: 'https://evil.example/cb' }));
     assert.equal(elsewhere.status, 400);
     assert.equal(elsewhere.hops.length, 1, 'no redirect');
+    // A malformed request is shown too, never sent back: a client registered by anyone must not turn klatsch.dev
+    // links into redirects to its own address before any consent.
     const noPkce = await visitor.go(authorizeUrl({ response_type: 'code', client_id: clientId, redirect_uri: callback, state: 's2' }));
-    assert.equal(codeFrom(noPkce.hops).get('error'), 'invalid_request');
-    assert.equal(codeFrom(noPkce.hops).get('state'), 's2');
+    assert.equal(noPkce.status, 400);
+    assert.equal(noPkce.hops.length, 1, 'no redirect');
+    assert.match(noPkce.html, /PKCE with code_challenge_method=S256 is required\./);
+    const implicit = await visitor.go(authorizeUrl({ ...common, response_type: 'token', client_id: clientId, redirect_uri: callback }));
+    assert.equal(implicit.status, 400);
+    assert.equal(implicit.hops.length, 1, 'no redirect');
   });
 
   it('signed out, the person signs in and lands on the consent page; Cancel sends access_denied back', async () => {

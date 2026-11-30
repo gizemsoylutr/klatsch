@@ -212,14 +212,15 @@ describe('open notes: readable by matching members at once, without disturbing t
     assert.equal(t.klatsch.findMatches(t.alice, ['nodejs']).matches[0]!.open, false);
   });
 
-  it('find_matches is limited per token: 20 an hour', async () => {
+  it('find_matches is limited per person: 20 an hour, whatever the token', async () => {
     const t = setup();
     const token = t.token(t.alice);
     for (let i = 0; i < 20; i++) assert.equal((await t.tool(token, 'find_matches', { tags: ['express'] })).isError, false);
     const refused = await t.tool(token, 'find_matches', { tags: ['express'] });
     assert.equal(refused.isError, true);
-    assert.equal(refused.data.message, 'This token searched 20 times in the last hour. Try again later.');
-    assert.equal((await t.tool(t.token(t.alice), 'find_matches', { tags: ['express'] })).isError, false, 'per token');
+    assert.equal(refused.data.message, 'You searched 20 times in the last hour. Try again later.');
+    assert.equal((await t.tool(t.token(t.alice), 'find_matches', { tags: ['express'] })).isError, true, 'a new token buys no more searches');
+    assert.equal((await t.tool(t.token(t.bob), 'find_matches', { tags: ['express'] })).isError, false, 'someone else still searches');
   });
 });
 

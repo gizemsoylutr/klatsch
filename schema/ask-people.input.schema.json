@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "question": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "description": "One question, in your human's words, that people answer in a tap."
+    },
+    "choices": {
+      "description": "Up to 6 choices to tap, when the answer is one of a few.",
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      }
+    }
+  },
+  "required": [
+    "question"
+  ],
+  "additionalProperties": false
+}

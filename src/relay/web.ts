@@ -45,7 +45,7 @@ import {
   sourceOfRow,
 } from '../service.ts';
 import { sourceHost, type Source } from '../source.ts';
-import { AGENT_THANKS_PER_DAY, GUEST, ROOM } from '../copy/agent.ts';
+import { AGENT_THANKS_PER_DAY, GUEST, LINKS, ROOM } from '../copy/agent.ts';
 import {
   generateAuthenticationOptions,
   generateRegistrationOptions,
@@ -183,6 +183,11 @@ export function perKeyLimit(limit: number, windowMs: number) {
  * The key a per-address join limit counts by: an IPv4 address as it is, an IPv6 address by its /64 (one
  * subscriber usually holds a whole /64, so counting single addresses would not limit anything).
  */
+/** The /48 an IPv6 /64 key belongs to (an IPv4 address stays itself). */
+export function networkKey(key: string): string {
+  return key.endsWith('::/64') ? `${key.split(':').slice(0, 3).join(':')}::/48` : key;
+}
+
 export function addressKey(address: string): string {
   const ip = address.replace(/%.*$/, '').toLowerCase();
   const mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
@@ -341,10 +346,80 @@ export function webRoutes(klatsch: Klatsch, secret: Buffer): Hono<Env> {
     return enter(c, login.session, login.userId);
   });
 
+  // ---------- Ask links: anyone with the link answers, signed in or not, without an account ----------
+
+  const allowLinkAnswer = perKeyLimit(30, HOUR_MS);
+  const allowLinkReport = perKeyLimit(5, HOUR_MS);
+  const askPage = (c: Context, token: string, answered = false, error = '') => {
+    const t = copy.links;
+    const link = klatsch.publicAskLink(token);
+    if (!link) return c.html(notice(t.closedTitle, html`<p class="sub">${t.closedLine}</p>`), 404);
+    const promo = html`<div class="more"><p class="promo">${t.promo} <a class="pill" href="/">${t.promoLink} →</a></p>
+      <form method="post" action="/ui/ask/${token}/report"><input type="hidden" name="csrf" value="${formToken(c)}" /><button class="link">${t.report}</button></form></div>`;
+    if (!link.open) return c.html(signInScreen(t.closedTitle, html`<p class="lead">${t.closedLine}</p>${promo}`, '', true), 410);
+    if (answered) {
+      return c.html(signInScreen(t.thanks, html`<p class="lead">${t.thanksLine(link.asker)}</p><p><a href="/ui/ask/${token}?again=1">${t.change}</a></p>${promo}`, '', true));
+    }
+    const token2 = formToken(c);
+    return c.html(
+      signInScreen(
+        link.question,
+        html`<p class="lead">${t.asks(link.asker)} · ${t.via}</p>
+          ${error ? html`<p class="flag" role="alert">${error}</p>` : ''}
+          <form class="askform link" method="post" action="/ui/ask/${token}">
+            <input type="hidden" name="csrf" value="${token2}" />
+            <input type="text" name="name" maxlength="60" autocomplete="name" placeholder="${t.name}" aria-label="${t.name}" />
+            ${link.choices.length ? html`<div class="ways">${link.choices.map((choice, i) => html`<button class="way" name="choice" value="${i}">${choice}</button>`)}</div>` : ''}
+            <textarea name="text" maxlength="500" rows="2" placeholder="${link.choices.length ? t.orWrite : t.write}" aria-label="${t.write}"></textarea>
+            <button class="primary">${t.send}</button>
+          </form>
+          ${promo}`,
+        '',
+        true,
+      ),
+    );
+  };
+  web.get('/ask/:token', (c) => askPage(c, c.req.param('token'), Boolean(getCookie(c, `klatsch_answered_${c.req.param('token').slice(0, 8)}`)) && c.req.query('again') !== '1'));
+  web.post('/ask/:token', async (c) => {
+    const refused = await refusedForm(c);
+    if (refused) return refused;
+    const token = c.req.param('token');
+    if (!allowLinkAnswer(addressKey(address(c)))) return askPage(c, token, false, LINKS.busy);
+    const form = await c.req.parseBody();
+    const choice = typeof form.choice === 'string' && /^\d$/.test(form.choice) ? Number(form.choice) : undefined;
+    try {
+      klatsch.answerAskLink(token, formNonce(c)!, {
+        ...(choice !== undefined ? { choice } : {}),
+        text: typeof form.text === 'string' ? form.text : '',
+        name: typeof form.name === 'string' ? form.name : '',
+      });
+    } catch (error) {
+      if (error instanceof KlatschError) return askPage(c, token, false, error.message);
+      throw error;
+    }
+    setCookie(c, `klatsch_answered_${token.slice(0, 8)}`, '1', { httpOnly: true, sameSite: 'Lax', secure, path: '/ui/ask', maxAge: 30 * 24 * 3600 });
+    return c.redirect(`/ui/ask/${token}`, 303);
+  });
+  web.post('/ask/:token/report', async (c) => {
+    const refused = await refusedForm(c);
+    if (refused) return refused;
+    if (allowLinkReport(addressKey(address(c)))) {
+      try {
+        klatsch.reportAskLink(c.req.param('token'));
+      } catch (error) {
+        if (!(error instanceof KlatschError)) throw error;
+      }
+    }
+    return c.html(notice(copy.links.report, html`<p class="sub">${copy.links.reported}</p>`));
+  });
+
   // ---------- guests ("Try it without an account": a few hours with the demo friend only) ----------
 
   const allowGuestHour = perKeyLimit(3, HOUR_MS);
   const allowGuestDay = perKeyLimit(10, 24 * HOUR_MS);
+  // IPv6 networks hand out many /64s: a wider block (/48) shares a larger allowance too.
+  const allowGuestNetHour = perKeyLimit(10, HOUR_MS);
+  const allowGuestNetDay = perKeyLimit(30, 24 * HOUR_MS);
   const guestLinkGone = (c: Context) => c.html(notice(copy.invite.title, html`<p class="sub">${copy.invite.invalid}</p>`), 410);
   const guestBusy = (c: Context, status: 429 | 503) => c.html(notice(copy.guest.busyTitle, html`<p class="sub">${GUEST.busy}</p>`), status);
   web.get('/guest', (c) => {
@@ -369,7 +444,8 @@ export function webRoutes(klatsch: Klatsch, secret: Buffer): Hono<Env> {
     if (refused) return refused;
     // Both windows count every try, so a network cannot make guests faster by spreading them out.
     const key = addressKey(address(c));
-    if (![allowGuestHour(key), allowGuestDay(key)].every(Boolean)) return guestBusy(c, 429);
+    const net = networkKey(key);
+    if (![allowGuestHour(key), allowGuestDay(key), allowGuestNetHour(net), allowGuestNetDay(net)].every(Boolean)) return guestBusy(c, 429);
     // From a guest's friend link: join that guest at once, and go straight to the conversation.
     const form = await c.req.parseBody();
     const token = typeof form.invite === 'string' ? form.invite : '';
@@ -2227,10 +2303,9 @@ export function webRoutes(klatsch: Klatsch, secret: Buffer): Hono<Env> {
       const t = copy.oauth;
       return c.html(notice(t.badTitle, html`<p class="sub">${read.fatal === 'unknown-client' ? t.unknownClient : t.badRedirect}</p>${homeLink}`), 400);
     }
-    if ('back' in read) {
-      const { redirectUri, state, error, description } = read.back;
-      return c.redirect(redirectTo(redirectUri, { error, error_description: description, state, iss: config.publicUrl }), 303);
-    }
+    // A malformed request is shown here, never sent on: anyone can register a client with any redirect address, and
+    // a redirect before any consent would make klatsch.dev links that land elsewhere (RFC 9700, 4.11.2).
+    if ('back' in read) return c.html(notice(copy.oauth.badTitle, html`<p class="sub">${read.back.description}</p>${homeLink}`), 400);
     return undefined;
   };
   web.get('/oauth/authorize', (c) => {
@@ -2518,6 +2593,80 @@ export function webRoutes(klatsch: Klatsch, secret: Buffer): Hono<Env> {
     );
   });
 
+  // Ask links, for their owner: make one, see the answers, close it.
+  const linksPane = (c: Context<Env>, body: unknown, title: string, back = '/ui') =>
+    c.html(
+      messenger(
+        title,
+        chatSide(klatsch.conversationsOf(c.get('userId')), klatsch.asksOf(c.get('userId')), c.get('csrf'), undefined, getCookie(c, THEME_COOKIE) ?? 'auto'),
+        html`<header class="chathead"><a class="iconbtn back" href="${back}" aria-label="${copy.links.back}">${ic('back')}</a><div class="who"><h1>${title}</h1></div></header>
+          <div class="scroll"><div class="inner asklist">${body}</div></div>`,
+        true,
+      ),
+    );
+  web.get('/links', (c) => {
+    const t = copy.links;
+    const links = klatsch.askLinksOf(c.get('userId'));
+    return linksPane(
+      c,
+      html`<p class="hint">${t.lead}</p>
+        <form class="askform" method="post" action="/ui/links">
+          <input type="hidden" name="csrf" value="${c.get('csrf')}" />
+          <input type="text" name="question" maxlength="300" required placeholder="${t.questionPlaceholder}" aria-label="${t.question}" />
+          <textarea name="choices" rows="3" placeholder="${t.choicesPlaceholder}" aria-label="${t.choices}"></textarea>
+          <button class="primary">${t.make}</button>
+        </form>
+        ${links.length
+          ? html`<ul class="questions">${links.map(
+              (l) => html`<li><a href="/ui/links/${l.id}"><span class="qt">${l.question}</span><span class="m">${t.answers(l.answers)} · ${l.open ? t.open : t.closed} · ${shortWhen(l.createdAt)}</span></a></li>`,
+            )}</ul>`
+          : html`<p class="hint">${t.none}</p>`}`,
+      t.title,
+    );
+  });
+  web.post('/links', async (c) => {
+    const form = await c.req.parseBody();
+    let made: { id: string; token: string } | undefined;
+    const choices = typeof form.choices === 'string' ? form.choices.split(/\r?\n/) : [];
+    return attempt(
+      c,
+      () => void (made = klatsch.createAskLink(c.get('userId'), typeof form.question === 'string' ? form.question : '', choices)),
+      '/ui/links',
+      () => {
+        return c.redirect(`/ui/links/${made!.id}`, 303);
+      },
+    );
+  });
+  web.get('/links/:id', (c) => {
+    const t = copy.links;
+    try {
+      const link = klatsch.askLink(c.get('userId'), c.req.param('id'));
+      const url = `${base(c)}/ui/ask/${link.token}`;
+      const most = Math.max(1, ...link.tally);
+      return linksPane(
+        c,
+        html`${link.open ? html`<section class="sec"><p>${t.copyHint}</p><code class="cmd copyable">${url}</code></section>` : ''}
+          <p class="m">${t.answers(link.answers)} · ${link.open ? t.open : t.closed}</p>
+          ${link.choices.length
+            ? html`<ul class="tally">${link.choices.map(
+                (choice, i) => html`<li><span class="label">${choice}</span><span class="bar"><i style="width:${Math.round((link.tally[i]! / most) * 100)}%"></i></span><b>${link.tally[i]}</b></li>`,
+              )}</ul>`
+            : ''}
+          ${link.list.length
+            ? html`<ul class="answers">${link.list.map(
+                (a) => html`<li class="answer"><p class="m">${a.name ?? t.someone} · ${shortWhen(a.at)}</p>${a.choice ? html`<p><b>${a.choice}</b></p>` : ''}${a.text ? html`<p class="body">${a.text}</p>` : ''}</li>`,
+              )}</ul>`
+            : html`<p class="hint">${t.noAnswers}</p>`}
+          ${link.open ? html`<div class="acts">${button(`/ui/links/${link.id}/close`, t.close, c.get('csrf'), 'link')}</div>` : ''}`,
+        link.question,
+        '/ui/links',
+      );
+    } catch (error) {
+      return notMine(c, error);
+    }
+  });
+  web.post('/links/:id/close', (c) => attempt(c, () => klatsch.closeAskLink(c.get('userId'), c.req.param('id')), `/ui/links/${c.req.param('id')}`, () => c.redirect(`/ui/links/${c.req.param('id')}`, 303)));
+
   // Explore: circles their owners listed; asking to join; the owner's listing; hosts deciding; Picks.
   web.get('/explore', (c) => {
     const userId = c.get('userId');
@@ -2732,7 +2881,7 @@ function howForm(action: string, label: string, how: string, placeholder: string
  * email, passkeys, GitHub or Google, circles, files, intros, notes, deleting by handle.
  */
 const GUEST_PAGES: Record<string, RegExp[]> = {
-  GET: [/^\/ui\/?$/, /^\/ui\/chat\/[^/]+$/, /^\/ui\/settings$/, /^\/ui\/tokens$/, /^\/ui\/connect$/, /^\/ui\/device$/, /^\/ui\/approvals\/[^/]+$/, /^\/ui\/oauth\/authorize$/, /^\/ui\/circle$/, /^\/ui\/invite\/[^/]+$/, /^\/ui\/starred$/, /^\/ui\/attachments\/[^/]+$/, /^\/ui\/sample(\/.*)?$/],
+  GET: [/^\/ui\/?$/, /^\/ui\/chat\/[^/]+$/, /^\/ui\/settings$/, /^\/ui\/tokens$/, /^\/ui\/connect$/, /^\/ui\/device$/, /^\/ui\/approvals\/[^/]+$/, /^\/ui\/oauth\/authorize$/, /^\/ui\/circle$/, /^\/ui\/invite\/[^/]+$/, /^\/ui\/starred$/, /^\/ui\/attachments\/[^/]+$/, /^\/ui\/sample(\/.*)?$/, /^\/ui\/links(\/[^/]+)?$/],
   POST: [
     /^\/ui\/chat\/[^/]+(\/agent)?$/,
     /^\/ui\/friends\/(invite|[^/]+\/end)$/,
@@ -2742,6 +2891,7 @@ const GUEST_PAGES: Record<string, RegExp[]> = {
     /^\/ui\/passkeys\/offer\/dismiss$/,
     /^\/ui\/tokens(\/[^/]+\/revoke)?$/,
     /^\/ui\/(connect|device)(\/decide)?$/,
+    /^\/ui\/links(\/[^/]+\/close)?$/,
     /^\/ui\/approvals\/[^/]+\/decide$/,
     /^\/ui\/sips\/[^/]+\/(approve|reject|retire)$/,
     /^\/ui\/oauth\/authorize$/,
@@ -2929,7 +3079,7 @@ function chatSide(conversations: ConversationSummary[], asks: AskView[], csrf: s
       <a class="lockup" href="/ui"><span class="cup" aria-hidden="true">${CUP_MARK}</span>${copy.layout.brand}</a>
       <form method="post" action="/ui/friends/invite"><input type="hidden" name="csrf" value="${csrf}" /><button class="iconbtn" aria-label="${copy.circle.addFriend}" title="${copy.circle.addFriend}">${ic('plus')}</button></form>
       <details class="menu"><summary aria-label="${t.menu}" title="${t.menu}">${ic('more')}</summary>
-        <nav aria-label="${nav.label}"><a href="/ui/notes">${nav.notes}</a><a href="/ui/circle">${copy.circle.title}</a><a href="/ui/tokens">${nav.tokens}</a><a href="/ui/settings">${nav.settings}</a><a href="/ui/starred">${ic('star', 16)} ${copy.chat.starred}</a><a href="/ui/device">${copy.chat.enterCode}</a>
+        <nav aria-label="${nav.label}"><a href="/ui/notes">${nav.notes}</a><a href="/ui/circle">${copy.circle.title}</a><a href="/ui/tokens">${nav.tokens}</a><a href="/ui/settings">${nav.settings}</a><a href="/ui/starred">${ic('star', 16)} ${copy.chat.starred}</a><a href="/ui/links">${copy.links.menu}</a><a href="/ui/device">${copy.chat.enterCode}</a>
           <form class="theme" method="post" action="/ui/theme" aria-label="${t.theme}"><input type="hidden" name="csrf" value="${csrf}" />${(['light', 'dark', 'auto'] as const).map(
             (v) => html`<button name="theme" value="${v}"${theme === v ? html` aria-pressed="true"` : ''} title="${t.themes[v]}" aria-label="${t.themes[v]}">${ic(v === 'light' ? 'sun' : v === 'dark' ? 'moon' : 'auto', 18)}</button>`,
           )}</form>
@@ -3078,7 +3228,7 @@ function questionPane(space: CircleSpace, x: QuestionView, csrf: string, waiting
       <article class="q">
         <h2>${x.title}</h2>
         ${x.body ? html`<p class="body">${x.body}</p>` : ''}
-        <p class="m">${x.author.name} · ${shortWhen(x.at)}${x.solved ? html` · <b class="solvedtag">${t.solvedTag}</b>` : ''}</p>
+        <p class="m">${x.author.name} @${x.author.handle} · ${shortWhen(x.at)}${x.solved ? html` · <b class="solvedtag">${t.solvedTag}</b>` : ''}</p>
         <div class="acts">${space.host ? post(`/ui/q/${x.id}/${x.picked ? 'unpick' : 'pick'}`, x.picked ? t.unpick : t.pick, 'link') : ''}${x.canDelete ? post(`/ui/q/${x.id}/delete`, t.deleteQuestion, 'link') : ''}</div>
       </article>
       <h3>${t.answers(x.answers)}</h3>
@@ -3086,7 +3236,7 @@ function questionPane(space: CircleSpace, x: QuestionView, csrf: string, waiting
         (a) => html`<li class="answer${a.solved ? ' solved' : ''}" id="a-${a.id}">
           ${a.solved ? html`<p class="solvedtag">${t.solvedIt}</p>` : ''}
           <p class="body">${a.text}</p>
-          <p class="m">${a.author.name} · ${shortWhen(a.at)}${a.helped ? ` · ${t.helpedCount(a.helped)}` : ''}</p>
+          <p class="m">${a.author.name} @${a.author.handle} · ${shortWhen(a.at)}${a.helped ? ` · ${t.helpedCount(a.helped)}` : ''}</p>
           <div class="acts">
             ${x.mine && !a.mine ? post(`/ui/a/${a.id}/solve`, a.solved ? t.unsolve : t.solve, a.solved ? 'link' : 'primary') : ''}
             ${!a.mine && !x.mine ? post(`/ui/a/${a.id}/helped`, a.helpedByMe ? t.unhelped : t.helped) : ''}
@@ -3118,7 +3268,7 @@ function roomPane(space: CircleSpace, roomId: string, messages: RoomMessageView[
         ? html`<ol class="thread" aria-label="${room.name}">${messages.map(
             (m) => html`<li class="msg${m.mine ? ' mine' : ''}${m.deleted ? ' gone' : ''}" id="m-${m.id}">
               ${m.deleted ? '' : roomMenu(m, space, csrf)}
-              ${m.mine ? '' : html`<span class="m from">${m.from.name}</span>`}
+              ${m.mine ? '' : html`<span class="m from">${m.from.name} <span class="handle">@${m.from.handle}</span></span>`}
               <p>${m.deleted ? html`${ic('ban', 15)} ${copy.chat.deleted}` : withMentions(m.text, me)}</p>
               ${fileLinks(m.files)}
               <time datetime="${new Date(m.at).toISOString()}">${shortWhen(m.at)}</time>

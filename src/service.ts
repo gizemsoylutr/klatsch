@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { hashPassword, newReviewPassword, passwordMatches } from './auth/review.ts';
 import { pushEndpoint, pushKeyValid, type PushSubscriptionRow } from './notify/push.ts';
 import { claim, setResult, type Approval } from './auth/approvals.ts';
@@ -10,7 +10,7 @@ import { claimInvite, type Invite } from './auth/invites.ts';
 import { revokeTokens } from './auth/tokens.ts';
 import type { Config } from './config.ts';
 import { fromBlob, SEMANTIC_MAX_MATCHES, SEMANTIC_THRESHOLD, similarity, toBlob, type Embedder } from './match/semantic.ts';
-import { ATTACH, ASK, ASKAROUND, FILE_ONLY, GUEST, HOW_MAX, HOW_NOTE, MESSAGE, ROOM, VOICE_NOTE, ASK_QUOTE_NOTE, askQuoteLine, AGENT_THANKS_PER_DAY, inboxText, matchReason, NO_INTRO_NEEDED, openNote, openNoteUnnamed, pendingReminder, SEARCHES_PER_HOUR, QUOTE_NOTE, quoteLine, sentNote, THANKS, WATCH, type PendingCounts } from './copy/agent.ts';
+import { ATTACH, ASK, ASKAROUND, LINKS, FILE_ONLY, GUEST, HOW_MAX, HOW_NOTE, MESSAGE, ROOM, VOICE_NOTE, ASK_QUOTE_NOTE, askQuoteLine, AGENT_THANKS_PER_DAY, inboxText, matchReason, NO_INTRO_NEEDED, openNote, openNoteUnnamed, pendingReminder, SEARCHES_PER_HOUR, QUOTE_NOTE, quoteLine, sentNote, THANKS, WATCH, type PendingCounts } from './copy/agent.ts';
 import { consent } from './copy/consent.ts';
 import { handoff, QUOTES_PER_HOUR } from './copy/handoff.ts';
 import { notifications } from './copy/notifications.ts';
@@ -303,6 +303,31 @@ export interface JoinRequestView {
   handle: string;
   at: number;
 }
+/** An Ask link as its owner sees it. */
+export interface AskLinkView {
+  id: string;
+  /** The link's secret part, for its owner to share again. */
+  token: string;
+  question: string;
+  choices: string[];
+  open: boolean;
+  createdAt: number;
+  expiresAt: number;
+  answers: number;
+}
+export interface LinkAnswerView {
+  name: string | null;
+  choice: string | null;
+  text: string | null;
+  at: number;
+}
+/** What anyone with the link sees: who asks, the question, the choices. */
+export interface PublicAskLink {
+  asker: string;
+  question: string;
+  choices: string[];
+  open: boolean;
+}
 /** A message the person starred, for their own list of starred messages. */
 export interface StarredView {
   id: string;
@@ -454,6 +479,19 @@ const QUESTION_TITLE_MAX = 200;
 const QUESTION_BODY_MAX = 4000;
 const ANSWER_BODY_MAX = 4000;
 const QUESTIONS_PER_DAY = 20;
+const ANSWERS_PER_DAY = 60;
+const THROTTLED_NOTICES = new Set<string>([notifications.room, notifications.mention, notifications.answer, notifications.solved, notifications.joinRequest, notifications.linkAnswer]);
+/** Ask links: how long one stays open, how many a day, how many answers one takes. */
+const LINK_DAYS = 7;
+const LINKS_PER_DAY = 20;
+const GUEST_LINKS_PER_DAY = 3;
+const LINK_ANSWERS_MAX = 200;
+const LINK_QUESTION_MAX = 300;
+const LINK_ANSWER_MAX = 500;
+/** Reports that close a link at once, until the operator looks. */
+const LINK_REPORTS_CLOSE = 3;
+/** The same kind of news for one person comes at most this often (a busy room, many answers, many requests). */
+const NOTIFY_QUIET_MS = 10 * 60 * 1000;
 const ATTACHMENT_DAYS = 14;
 /** How many of the friend's messages one "Brew a reply" hands over. */
 const THREAD_FOR_AGENT = 10;
@@ -463,6 +501,7 @@ const DEMO_HANDLE = 'klatsch-demo';
 export const RESERVED_HANDLES: ReadonlySet<string> = new Set([DEMO_HANDLE, 'klatsch', 'admin', 'support', 'review']);
 /** Every guest's handle starts with this, so nobody else can pick one that looks like a guest. */
 const GUEST_PREFIX = 'guest-';
+const REVIEW_ONLY_DEMO = 'A review account has the demo friend only.';
 /** Whether nobody may pick `handle`: a reserved one, or one that looks like a guest's. */
 export const reservedHandle = (handle: string) => RESERVED_HANDLES.has(handle) || handle.startsWith(GUEST_PREFIX);
 /**
@@ -1306,6 +1345,9 @@ export class Klatsch {
     transaction(this.db, () => {
       const removed = this.db.prepare('DELETE FROM memberships WHERE circle_id = ? AND user_id = ?').run(circleId, memberId);
       if (!removed.changes) throw new KlatschError('not-found', 'No such member.');
+      // Their place in the circle goes with them: no host role waiting, no old request to let them back in.
+      this.db.prepare('DELETE FROM circle_people WHERE circle_id = ? AND user_id = ?').run(circleId, memberId);
+      this.db.prepare('DELETE FROM join_requests WHERE circle_id = ? AND user_id = ?').run(circleId, memberId);
       const now = Date.now();
       this.db
         .prepare('INSERT OR REPLACE INTO removals (circle_id, user_id, removed_by, created_at) VALUES (?, ?, ?, ?)')
@@ -1752,6 +1794,14 @@ export class Klatsch {
   startGuest(now = Date.now()): string {
     if (!this.config.guest) throw new KlatschError('forbidden', GUEST.off);
     this.sweepGuests(now);
+    // Full: the oldest guest who never made a friend makes room, so nobody can hold every place with empty guests.
+    const live = this.db.prepare('SELECT count(*) AS n FROM users WHERE guest_expires_at IS NOT NULL').get() as { n: number };
+    if (live.n >= GUEST_LIVE_MAX) {
+      const idle = this.db
+        .prepare('SELECT id FROM users u WHERE guest_expires_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = u.id) ORDER BY created_at LIMIT 1')
+        .get() as { id: string } | undefined;
+      if (idle) this.endGuest(idle.id, 'cli');
+    }
     return transaction(this.db, () => {
       const live = this.db.prepare('SELECT count(*) AS n FROM users WHERE guest_expires_at IS NOT NULL').get() as { n: number };
       if (live.n >= GUEST_LIVE_MAX) throw new KlatschError('forbidden', GUEST.busy);
@@ -2254,6 +2304,7 @@ export class Klatsch {
   /** Anyone (not a guest) starts a circle and owns it; at most five of their own. */
   createCircle(userId: string, name: string): string {
     if (this.isGuest(userId)) throw new KlatschError('forbidden', GUEST.guestsOnly);
+    if (this.isReviewAccount(userId)) throw new KlatschError('forbidden', REVIEW_ONLY_DEMO);
     const clean = name.replace(/\s+/g, ' ').trim().slice(0, 60);
     if (!clean) throw new KlatschError('invalid', ROOM.circleName);
     refuseHidden(clean);
@@ -2621,6 +2672,8 @@ export class Klatsch {
     const row = this.questionRow(userId, questionId);
     this.refuseSilenced(userId, row.circle_id);
     const text = this.cleanWords(typed, ANSWER_BODY_MAX, ASKAROUND.noAnswer);
+    const today = (this.db.prepare('SELECT count(*) AS n FROM answers WHERE author_id = ? AND created_at > ?').get(userId, Date.now() - DAY) as { n: number }).n;
+    if (today >= ANSWERS_PER_DAY) throw new KlatschError('forbidden', ASKAROUND.tooManyAnswers);
     const id = newId('ans');
     this.db.prepare('INSERT INTO answers (id, question_id, author_id, body, created_at) VALUES (?, ?, ?, ?, ?)').run(id, questionId, userId, sealText(this.db, text), Date.now());
     this.audit(userId, 'web', 'question.answer', id);
@@ -2694,6 +2747,9 @@ export class Klatsch {
   setListing(userId: string, circleId: string, listed: boolean, about: string): void {
     const row = this.spaceRow(userId, circleId);
     if (row.role !== 'owner') throw new KlatschError('forbidden', ROOM.ownerOnly);
+    if (this.isReviewAccount(userId)) throw new KlatschError('forbidden', REVIEW_ONLY_DEMO);
+    // A public circle has its own join link; Explore is for circles whose hosts decide.
+    if (listed && (this.db.prepare('SELECT public FROM circles WHERE id = ?').get(circleId) as { public: number }).public) throw new KlatschError('forbidden', ROOM.publicNotListed);
     const line = about.replace(/\s+/g, ' ').trim().slice(0, 200);
     if (line) refuseHidden(line);
     if (listed && !line) throw new KlatschError('invalid', ROOM.aboutNeeded);
@@ -2723,14 +2779,22 @@ export class Klatsch {
   /** Asks to join a listed circle; its hosts decide. Not a guest, not someone removed, at most 20 a day. */
   requestToJoin(userId: string, circleId: string): void {
     if (this.isGuest(userId)) throw new KlatschError('forbidden', GUEST.guestsOnly);
+    if (this.isReviewAccount(userId)) throw new KlatschError('forbidden', REVIEW_ONLY_DEMO);
     const listed = this.db.prepare('SELECT 1 FROM circles WHERE id = ? AND listed = 1 AND pair = 0 AND ended_at IS NULL').get(circleId);
     if (!listed || this.memberRole(userId, circleId) || this.isRemoved(userId, circleId)) throw new KlatschError('not-found', ROOM.noCircle);
     const today = (this.db.prepare('SELECT count(*) AS n FROM join_requests WHERE user_id = ? AND created_at > ?').get(userId, Date.now() - DAY) as { n: number }).n;
     if (today >= 20) throw new KlatschError('forbidden', ROOM.tooManyRequests);
+    // Declined: not again for a week, so a request never becomes a way to nag the hosts.
+    const declined = this.db.prepare('SELECT decided_at FROM join_requests WHERE circle_id = ? AND user_id = ? AND accepted = 0').get(circleId, userId) as { decided_at: number } | undefined;
+    if (declined && declined.decided_at > Date.now() - 7 * DAY) throw new KlatschError('forbidden', ROOM.declinedLately);
+    const waitingAlready = this.db.prepare('SELECT 1 FROM join_requests WHERE circle_id = ? AND user_id = ? AND decided_at IS NULL').get(circleId, userId);
+    if (waitingAlready) return;
     this.db
       .prepare('INSERT INTO join_requests (circle_id, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT (circle_id, user_id) DO UPDATE SET created_at = excluded.created_at, decided_at = NULL, accepted = NULL')
       .run(circleId, userId, Date.now());
-    const hosts = this.db.prepare(`SELECT user_id FROM memberships WHERE circle_id = ? AND role = 'owner' UNION SELECT user_id FROM circle_people WHERE circle_id = ? AND host = 1`).all(circleId, circleId) as { user_id: string }[];
+    const hosts = this.db
+      .prepare(`SELECT user_id FROM memberships WHERE circle_id = ? AND role = 'owner' UNION SELECT p.user_id FROM circle_people p JOIN memberships m ON m.circle_id = p.circle_id AND m.user_id = p.user_id WHERE p.circle_id = ? AND p.host = 1`)
+      .all(circleId, circleId) as { user_id: string }[];
     for (const h of hosts) this.notifyUser(h.user_id, notifications.joinRequest);
     this.audit(userId, 'web', 'circle.request', circleId);
   }
@@ -2752,12 +2816,126 @@ export class Klatsch {
     this.refuseNonHost(userId, circleId);
     const waiting = this.db.prepare('SELECT 1 FROM join_requests WHERE circle_id = ? AND user_id = ? AND decided_at IS NULL').get(circleId, requesterId);
     if (!waiting) throw new KlatschError('not-found', ROOM.noRequest);
+    // Only the owner brings back someone they removed; a request from before the removal does not.
+    if (accept && (this.isRemoved(requesterId, circleId) || this.isReviewAccount(requesterId))) throw new KlatschError('forbidden', ROOM.noRequest);
     transaction(this.db, () => {
       this.db.prepare('UPDATE join_requests SET decided_at = ?, accepted = ? WHERE circle_id = ? AND user_id = ?').run(Date.now(), accept ? 1 : 0, circleId, requesterId);
       if (accept && !this.memberRole(requesterId, circleId)) this.addMember(circleId, requesterId, userId);
       this.audit(userId, 'web', accept ? 'circle.request.accept' : 'circle.request.decline', circleId);
     });
     this.notifyUser(requesterId, accept ? notifications.joinAccepted : notifications.joinDeclined);
+  }
+
+  // ---------- Ask links ----------
+
+  private linkRow(token: string) {
+    const hash = createHash('sha256').update(`ask-link ${token}`).digest('hex');
+    return this.db.prepare('SELECT l.id, l.owner_id, l.question, l.choices, l.expires_at, l.closed_at, u.display_name FROM ask_links l JOIN users u ON u.id = l.owner_id WHERE l.token_hash = ?').get(hash) as
+      | { id: string; owner_id: string; question: string; choices: string | null; expires_at: number; closed_at: number | null; display_name: string }
+      | undefined;
+  }
+
+  /**
+   * A question anyone with the link can answer, without an account: a line, and up to six choices if it has any. Made
+   * by the person or their AI; nothing is sent to anyone, the person shares the link where they like. Returns its id
+   * and the link's secret part (stored only as a hash).
+   */
+  createAskLink(userId: string, question: string, choices: string[] = [], via: Via = 'web'): { id: string; token: string } {
+    const text = question.replace(/\r\n?/g, '\n').trim();
+    if (!text) throw new KlatschError('invalid', LINKS.noQuestion);
+    if (text.length > LINK_QUESTION_MAX) throw new KlatschError('invalid', LINKS.tooLong(LINK_QUESTION_MAX));
+    refuseHidden(text);
+    const picks = choices.map((c) => c.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    if (picks.length > 6) throw new KlatschError('invalid', LINKS.tooManyChoices);
+    if (picks.some((c) => c.length > 80)) throw new KlatschError('invalid', LINKS.choiceTooLong);
+    picks.forEach((c) => refuseHidden(c));
+    const max = this.isGuest(userId) ? GUEST_LINKS_PER_DAY : LINKS_PER_DAY;
+    const today = (this.db.prepare('SELECT count(*) AS n FROM ask_links WHERE owner_id = ? AND created_at > ?').get(userId, Date.now() - DAY) as { n: number }).n;
+    if (today >= max) throw new KlatschError('forbidden', LINKS.tooMany(max));
+    const id = newId('al');
+    const token = randomToken(16);
+    const now = Date.now();
+    this.db
+      .prepare('INSERT INTO ask_links (id, owner_id, token_hash, token, question, choices, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, userId, createHash('sha256').update(`ask-link ${token}`).digest('hex'), sealText(this.db, token), sealText(this.db, text), picks.length ? sealText(this.db, JSON.stringify(picks)) : null, now, now + LINK_DAYS * DAY);
+    this.audit(userId, via, 'link.create', id);
+    return { id, token };
+  }
+
+  /** The page anyone with the link sees; undefined for no such link. */
+  publicAskLink(token: string): PublicAskLink | undefined {
+    const row = this.linkRow(token);
+    if (!row) return undefined;
+    return { asker: row.display_name, question: row.question, choices: row.choices ? (JSON.parse(row.choices) as string[]) : [], open: row.closed_at === null && row.expires_at > Date.now() };
+  }
+
+  /**
+   * An answer from anyone with the link: a choice, a few words, or both, and a name if they give one. One per browser
+   * (`browser`, a hash the page keeps in a cookie): answering again changes it. The asker hears that an answer came.
+   */
+  answerAskLink(token: string, browser: string, answer: { choice?: number; text?: string; name?: string }): void {
+    const row = this.linkRow(token);
+    if (!row || row.closed_at !== null || row.expires_at <= Date.now()) throw new KlatschError('not-found', LINKS.gone);
+    const choices = row.choices ? (JSON.parse(row.choices) as string[]) : [];
+    const choice = answer.choice !== undefined && Number.isInteger(answer.choice) && answer.choice >= 0 && answer.choice < choices.length ? answer.choice : null;
+    const text = (answer.text ?? '').replace(/\r\n?/g, '\n').trim();
+    const name = (answer.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (choice === null && !text) throw new KlatschError('invalid', LINKS.noAnswer);
+    if (text.length > LINK_ANSWER_MAX) throw new KlatschError('invalid', LINKS.tooLong(LINK_ANSWER_MAX));
+    if (text) refuseHidden(text);
+    if (name) refuseHidden(name);
+    const browserHash = createHash('sha256').update(`link-browser ${row.id} ${browser}`).digest('hex');
+    const had = this.db.prepare('SELECT id FROM link_answers WHERE link_id = ? AND browser_hash = ?').get(row.id, browserHash) as { id: string } | undefined;
+    if (!had) {
+      const count = (this.db.prepare('SELECT count(*) AS n FROM link_answers WHERE link_id = ?').get(row.id) as { n: number }).n;
+      if (count >= LINK_ANSWERS_MAX) throw new KlatschError('forbidden', LINKS.full);
+    }
+    const sealed = [name ? sealText(this.db, name) : null, choice, text ? sealText(this.db, text) : null, Date.now()] as const;
+    if (had) this.db.prepare('UPDATE link_answers SET name = ?, choice = ?, body = ?, created_at = ? WHERE id = ?').run(...sealed, had.id);
+    else this.db.prepare('INSERT INTO link_answers (id, link_id, browser_hash, name, choice, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(newId('la'), row.id, browserHash, ...sealed);
+    this.notifyUser(row.owner_id, notifications.linkAnswer);
+  }
+
+  /** A report from someone the link reached: it counts, and a few close the link until the operator looks. */
+  reportAskLink(token: string): void {
+    const row = this.linkRow(token);
+    if (!row) throw new KlatschError('not-found', LINKS.gone);
+    this.db.prepare(`UPDATE ask_links SET reports = reports + 1, closed_at = CASE WHEN reports + 1 >= ${LINK_REPORTS_CLOSE} THEN coalesce(closed_at, ?) ELSE closed_at END WHERE id = ?`).run(Date.now(), row.id);
+    this.audit(row.owner_id, 'web', 'link.reported', row.id);
+  }
+
+  /** The person's Ask links, newest first, with how many answered. */
+  askLinksOf(userId: string): AskLinkView[] {
+    this.dropOldAskLinks();
+    const rows = this.db
+      .prepare('SELECT l.id, l.token, l.question, l.choices, l.created_at, l.expires_at, l.closed_at, (SELECT count(*) FROM link_answers a WHERE a.link_id = l.id) AS answers FROM ask_links l WHERE l.owner_id = ? ORDER BY l.created_at DESC LIMIT 100')
+      .all(userId) as { id: string; token: string; question: string; choices: string | null; created_at: number; expires_at: number; closed_at: number | null; answers: number }[];
+    return rows.map((r) => ({ id: r.id, token: r.token, question: r.question, choices: r.choices ? (JSON.parse(r.choices) as string[]) : [], open: r.closed_at === null && r.expires_at > Date.now(), createdAt: r.created_at, expiresAt: r.expires_at, answers: r.answers }));
+  }
+
+  /** One of the person's links with its answers (oldest first) and a count per choice. */
+  askLink(userId: string, linkId: string): AskLinkView & { list: LinkAnswerView[]; tally: number[] } {
+    const link = this.askLinksOf(userId).find((l) => l.id === linkId);
+    if (!link) throw new KlatschError('not-found', LINKS.gone);
+    const rows = this.db.prepare('SELECT name, choice, body, created_at FROM link_answers WHERE link_id = ? ORDER BY created_at').all(linkId) as { name: string | null; choice: number | null; body: string | null; created_at: number }[];
+    const tally = link.choices.map((_, i) => rows.filter((r) => r.choice === i).length);
+    return { ...link, list: rows.map((r) => ({ name: r.name, choice: r.choice === null ? null : (link.choices[r.choice] ?? null), text: r.body, at: r.created_at })), tally };
+  }
+
+  closeAskLink(userId: string, linkId: string): void {
+    const done = this.db.prepare('UPDATE ask_links SET closed_at = ? WHERE id = ? AND owner_id = ? AND closed_at IS NULL').run(Date.now(), linkId, userId);
+    if (!done.changes && !this.askLinksOf(userId).some((l) => l.id === linkId)) throw new KlatschError('not-found', LINKS.gone);
+    this.audit(userId, 'web', 'link.close', linkId);
+  }
+
+  /** Links gone 30 days past their end, with their answers. */
+  private dropOldAskLinks(): void {
+    const old = (this.db.prepare('SELECT id FROM ask_links WHERE expires_at < ?').all(Date.now() - 30 * DAY) as { id: string }[]).map((r) => r.id);
+    if (!old.length) return;
+    transaction(this.db, () => {
+      this.db.prepare('DELETE FROM link_answers WHERE link_id IN (SELECT value FROM json_each(?))').run(JSON.stringify(old));
+      this.db.prepare('DELETE FROM ask_links WHERE id IN (SELECT value FROM json_each(?))').run(JSON.stringify(old));
+    });
   }
 
   /** Room messages go after the same 90 days as messages between friends. */
@@ -3428,13 +3606,13 @@ export class Klatsch {
     };
   }
 
-  /** True if this token may search again: at most `SEARCHES_PER_HOUR` per token per hour. */
-  allowSearch(tokenId: string): boolean {
+  /** True if this person may search again: at most `SEARCHES_PER_HOUR` an hour, over all their tokens. */
+  allowSearch(userId: string): boolean {
     const now = Date.now();
-    const recent = (this.searches.get(tokenId) ?? []).filter((at) => at > now - HOUR);
+    const recent = (this.searches.get(userId) ?? []).filter((at) => at > now - HOUR);
     if (recent.length >= SEARCHES_PER_HOUR) return false;
     recent.push(now);
-    this.searches.set(tokenId, recent);
+    this.searches.set(userId, recent);
     return true;
   }
 
@@ -4227,7 +4405,18 @@ export class Klatsch {
   }
 
   /** Sent after the surrounding transaction commits, so nobody hears about something that was rolled back. */
+  /** When each person last heard each kind of news: a busy room or many answers make one notice, not hundreds. */
+  private lastNotice = new Map<string, number>();
+
   notifyUser(userId: string, message: string): void {
+    // News from circles, questions and requests is coalesced; a friend's message or question always comes through.
+    if (THROTTLED_NOTICES.has(message)) {
+      const key = `${userId} ${message}`;
+      const now = Date.now();
+      if ((this.lastNotice.get(key) ?? 0) > now - NOTIFY_QUIET_MS) return;
+      this.lastNotice.set(key, now);
+      if (this.lastNotice.size > 50_000) this.lastNotice.clear();
+    }
     const user = this.user(userId);
     afterCommit(this.db, () => this.notify({ id: user.id, handle: user.handle }, message));
   }

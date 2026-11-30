@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "The link's id, for ask_link_answers."
+    },
+    "link": {
+      "type": "string",
+      "description": "The link your human shares: in a chat, a group, a mail. Anyone with it answers, no account needed."
+    },
+    "note": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "link",
+    "note"
+  ],
+  "additionalProperties": false
+}

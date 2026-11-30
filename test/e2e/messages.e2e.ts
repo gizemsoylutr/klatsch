@@ -52,7 +52,7 @@ describe('messages: a conversation with a friend, from any chat or the Klatsch p
     const sent = await aliceChat.call('klatsch_card', { key: card.key, decision: 'approved', text: HELLO });
     assert.match(sent.data.message, /Sent/);
     // The card goes on as the conversation with Eve, so her reply shows up in it without asking the AI again.
-    const chat = sent.data.card as { key: string; chat: { with: { handle: string }; messages: { mine: boolean; text: string }[] } };
+    const chat = sent.meta['dev.klatsch/card'] as { key: string; chat: { with: { handle: string }; messages: { mine: boolean; text: string }[] } };
     assert.equal(chat.chat.with.handle, 'eve');
     assert.deepEqual(chat.chat.messages.map((m) => [m.mine, m.text]), [[true, HELLO]]);
     const later = await aliceChat.call('klatsch_card_state', { key: chat.key });

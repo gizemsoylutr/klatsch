@@ -10,6 +10,7 @@ Generated from the end-to-end scenarios in `test/e2e/` by `npm run flows`; do no
 | ask me first: Bob allows one intro once and another always, per person | 7 | [allow-always.drawio](allow-always.drawio) |
 | approval by code: no dialog, the human types the code in their browser | 9 | [approval-by-code.drawio](approval-by-code.drawio) |
 | ask around: questions and answers in a circle | 4 | [ask-around.drawio](ask-around.drawio) |
+| ask links: anyone answers in a tap, no account | 7 | [ask-links.drawio](ask-links.drawio) |
 | attachments: a photo with the question, a voice note with the answer, for the two of them only | 5 | [attachments.drawio](attachments.drawio) |
 | browser connect: a code from the command, typed in the signed-in browser | 12 | [browser-connect.drawio](browser-connect.drawio) |
 | cards in the chat: decide and answer without leaving the conversation | 10 | [chat-cards.drawio](chat-cards.drawio) |
@@ -27,6 +28,7 @@ Generated from the end-to-end scenarios in `test/e2e/` by `npm run flows`; do no
 | guest mode is off unless the operator turns it on | 11 | [guest.drawio](guest.drawio) |
 | hosted connect: token from the Tokens page, connect with the CLI, agent calls the relay | 5 | [hosted-connect.drawio](hosted-connect.drawio) |
 | invites and removal: the owner invites Carol, then removes her | 13 | [invites-and-removal.drawio](invites-and-removal.drawio) |
+| launch hardening | 7 | [launch-hardening.drawio](launch-hardening.drawio) |
 | a 2025-06-18 client without dialogs or tasks (Codex by default) | 5 | [legacy-client.drawio](legacy-client.drawio) |
 | privacy and terms pages | 6 | [legal-pages.drawio](legal-pages.drawio) |
 | link cards and the commons: a stranger in a public circle reads a link card its author ticked for it, and hands it to her agent as data | 10 | [link-cards-and-commons.drawio](link-cards-and-commons.drawio) |
