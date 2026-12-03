@@ -1,6 +1,6 @@
 {
   "name": "klatsch",
-  "description": "Klatsch for Claude Code: find who in your circle already solved it.",
+  "description": "Klatsch for Claude Code: message your friends from the chat you are in.",
   "owner": {
     "name": "Gizem Soylu",
     "url": "https://github.com/gizemsoylutr"
@@ -9,7 +9,7 @@
     {
       "name": "klatsch",
       "source": "./plugin",
-      "description": "The hosted Klatsch relay at klatsch.dev as an MCP server, and /klatsch to share what you are stuck on or check news.",
+      "description": "The hosted Klatsch relay at klatsch.dev as an MCP server (sign in once in the browser), and /klatsch to see what waits, write to a friend or ask them something.",
       "category": "productivity"
     }
   ]

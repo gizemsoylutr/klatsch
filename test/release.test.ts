@@ -26,8 +26,8 @@ describe('release metadata', () => {
   it('one version everywhere', () => {
     assert.equal(server.version, pkg.version);
     assert.equal(server.packages[0].version, pkg.version);
-    assert.equal(plugin.version, pkg.version);
-    assert.equal(pluginMcp.mcpServers.klatsch.args[1], `klatsch@${pkg.version}`);
+    // The plugin connects to the hosted relay directly, not through the npm package: it has its own version.
+    assert.match(plugin.version, /^\d+\.\d+\.\d+$/);
   });
 
   it('server.json: the dated schema, the domain namespace, the hosted endpoint and the npm package', () => {
@@ -42,12 +42,12 @@ describe('release metadata', () => {
     assert.equal(server.packages[0].identifier, pkg.name);
   });
 
-  it('the plugin runs the proxy for the hosted relay, with no path or token in it', () => {
+  it('the plugin connects to the hosted relay with OAuth, with no path or token in it', () => {
     assert.equal(marketplace.plugins[0].source, './plugin');
     assert.equal(plugin.name, marketplace.plugins[0].name);
-    // A stdio server: Claude Code starts it in the project with CLAUDE_PROJECT_DIR set, and passes the
-    // arguments without a shell. A headersHelper would run in the plugin's folder, through a shell.
-    assert.deepEqual(pluginMcp.mcpServers.klatsch, { type: 'stdio', command: 'npx', args: ['-y', `klatsch@${pkg.version}`, 'mcp-proxy', '--url', 'https://klatsch.dev'] });
+    // A remote server: Claude Code signs in with the relay's OAuth and keeps the connection; no token per project.
+    assert.deepEqual(pluginMcp.mcpServers.klatsch, { type: 'http', url: 'https://klatsch.dev/mcp' });
+    assert.equal(plugin.privacyPolicyUrl, 'https://klatsch.dev/privacy');
     for (const file of ['plugin/.mcp.json', 'plugin/.claude-plugin/plugin.json', 'plugin/skills/klatsch/SKILL.md']) {
       assert.doesNotMatch(readFileSync(join(root, file), 'utf8'), /klt_|Bearer /, `${file} holds no token`);
     }

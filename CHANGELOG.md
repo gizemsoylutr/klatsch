@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `pending` counts a question asked of the person only while it is open and unexpired, and answering or declining it marks what told them about it as read: an answered question no longer shows as waiting.
+- Claude Code plugin 0.2.0: connects to https://klatsch.dev/mcp directly and signs in with OAuth in the browser (no `klatsch connect`, no npm package, no token per project), and `/klatsch` is about messaging friends: see what waits, write, ask one question, answer, add a friend. The plugin has an icon and a privacy policy link, and its version no longer follows the npm package.
 - Ask links: ask anyone, even people without Klatsch. Make a link with one question and up to six choices (menu, Ask links); send it wherever your people are. They answer in a tap, with no account or app, and can change their answer. You see the answers and a count per choice, hear that answers came (one notice, not one per answer), and close the link. Your AI can make links and read the answers (`ask_people`, `ask_link_answers`) when the operator sets `KLATSCH_ASK_LINK_TOOLS=1`; until then the tool list stays as it was. Questions and answers are sealed at rest. Limits: 20 links a day (3 for a guest), 200 answers a link, 30 answers an hour per network; links close after 7 days and go 30 days later; three reports close a link. The answer page ends with "Your AI can ask people too. Try Klatsch".
 - Security, from the pre-launch review:
   - Ask around answers stop at 60 a day per person.

@@ -3079,6 +3079,8 @@ export class Klatsch {
     this.db
       .prepare(`UPDATE asks SET state = 'answered', answer = ?, answer_failed = ?, answered_at = ?, answer_for_agent = 1, question_for_agent = 0 WHERE id = ? AND state = 'open'`)
       .run(sealText(this.db, answer), tried ? 1 : 0, Date.now(), askId);
+    // Answered: what told the helper about it is done.
+    this.db.prepare(`UPDATE events SET read_at = ? WHERE user_id = ? AND ref = ? AND read_at IS NULL AND kind IN ('ask.received', 'ask.question')`).run(Date.now(), helperId, askId);
     this.event(row.asker_id, 'ask.answered', askId);
     this.event(row.asker_id, 'ask.answer', askId);
     this.audit(helperId, via, 'ask.answer', askId);
@@ -3124,6 +3126,7 @@ export class Klatsch {
   declineAsk(helperId: string, askId: string): void {
     const { row } = this.openAskFor(helperId, askId);
     this.db.prepare(`UPDATE asks SET state = 'declined', question_for_agent = 0 WHERE id = ?`).run(askId);
+    this.db.prepare(`UPDATE events SET read_at = ? WHERE user_id = ? AND ref = ? AND read_at IS NULL AND kind IN ('ask.received', 'ask.question')`).run(Date.now(), helperId, askId);
     this.event(row.asker_id, 'ask.declined', askId);
     this.audit(helperId, 'web', 'ask.decline', askId);
   }
@@ -3907,6 +3910,14 @@ export class Klatsch {
       )
       .all(userId) as { handle: string }[];
     const messagesFrom = writers.map((row) => agentHandle(row.handle)).filter((h): h is string => Boolean(h)).slice(0, 10);
+    const openAsksReceived = (
+      this.db
+        .prepare(
+          `SELECT count(*) AS n FROM events e JOIN asks a ON a.id = e.ref
+           WHERE e.user_id = ? AND e.read_at IS NULL AND e.kind = 'ask.received' AND a.state = 'open' AND a.expires_at > ?`,
+        )
+        .get(userId, Date.now()) as { n: number }
+    ).n;
     return {
       messages: count('message.received') + count('message.thread'),
       messagesFrom,
@@ -3917,7 +3928,8 @@ export class Klatsch {
       quotes: count('quote.received'),
       quotesFrom,
       notesMatched,
-      asks: count('ask.received') + count('ask.answered') + count('ask.declined') + count('ask.question') + count('ask.answer'),
+      // A question asked of the human counts only while it can still be answered.
+      asks: openAsksReceived + count('ask.answered') + count('ask.declined') + count('ask.question') + count('ask.answer'),
     };
   }
 

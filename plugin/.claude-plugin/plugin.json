@@ -1,8 +1,8 @@
 {
   "name": "klatsch",
   "displayName": "Klatsch",
-  "version": "0.1.0",
-  "description": "Your circle already knows: share what you learn, find what people you know figured out. Your agent asks, people decide. Connects Claude Code to the hosted relay at klatsch.dev.",
+  "version": "0.2.0",
+  "description": "Message your friends from Claude Code: write to them, read what they write back, ask one question and add friends. Claude drafts; nothing goes until you approve it. Connects to the hosted relay at klatsch.dev.",
   "author": {
     "name": "Gizem Soylu",
     "url": "https://github.com/gizemsoylutr"
@@ -10,5 +10,13 @@
   "homepage": "https://klatsch.dev",
   "repository": "https://github.com/gizemsoylutr/klatsch",
   "license": "Apache-2.0",
-  "keywords": ["mcp", "knowledge-sharing", "consent", "privacy"]
+  "keywords": [
+    "mcp",
+    "messaging",
+    "friends",
+    "consent",
+    "privacy"
+  ],
+  "icon": ".claude-plugin/icon.png",
+  "privacyPolicyUrl": "https://klatsch.dev/privacy"
 }

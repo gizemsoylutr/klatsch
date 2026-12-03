@@ -73,7 +73,9 @@ describe('cards in the chat: decide and answer without leaving the conversation'
     assert.ok(card.answerBox);
     // Alice cannot use Eve's card.
     assert.equal((await aliceChat.call('klatsch_card', { key: card.key, decision: 'answer', answer: 'mine' })).isError, true);
+    assert.equal(relay.klatsch.pending(eve).asks, 1, 'the question waits for Eve');
     const sent = await eveChat.call('klatsch_card', { key: card.key, decision: 'answer', answer: ANSWER });
+    assert.equal(relay.klatsch.pending(eve).asks, 0, 'answered, it no longer counts as waiting');
     // Alice's card shows the answer when it comes, without asking her AI.
     assert.deepEqual((await aliceChat.call('klatsch_card_state', { key: askCardKey })).data.ask, { from: 'Eve', text: ANSWER });
     assert.match(sent.data.message, /Answer sent/);

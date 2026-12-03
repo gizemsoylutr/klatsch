@@ -51,7 +51,7 @@ npx klatsch connect --url https://klatsch.dev
 
 It shows a code and opens the relay in your browser; sign in, type the code, read what it means and click Connect. Without a browser on this machine, open the page on another device, or make a token on the **Tokens** page and use `--token -`. The token is stored in a 0600 file and handed to Claude Code through a helper command, never written into its configuration. `npx klatsch disconnect` undoes it.
 
-Using Claude Code plugins? The [Klatsch plugin](docs/claude-code-plugin.md) adds the hosted server and a `/klatsch` command.
+Using Claude Code plugins? `/plugin install klatsch --marketplace gizemsoylutr/klatsch` adds the hosted server (sign in once in your browser) and a `/klatsch` command; see [the plugin](docs/claude-code-plugin.md).
 
 ## Works with
 
