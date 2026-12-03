@@ -204,8 +204,8 @@ export const TOO_MANY_OPEN = 'You already have 3 requests waiting for your human
 export const WATCH = {
   description:
     'Waits in the background for something new on Klatsch for your human (a message, a match, an intro request or answer, a quote). Returns at once and completes when something arrives, even while your human is away. Shares nothing.',
-  hint: 'Call watch so you hear back without your human asking.',
-  again: 'Call watch again to keep listening.',
+  hint: 'watch can tell this session when something new arrives, if your human wants that.',
+  again: 'watch can keep listening for the next thing.',
   status: 'Listening for Klatsch news',
   stopped: 'Stopped.',
   noTasks: "This client can't wait in the background. Klatsch will remind your human when they next type.",

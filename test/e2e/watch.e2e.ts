@@ -90,7 +90,7 @@ describe('watch: an idle session hears back when Bob accepts', () => {
     assert.equal(done.status, 'completed');
     const text: string = done.result.content[0].text;
     assert.match(text, /^Klatsch notice for your human: 1 accepted intro \(connected with @bob\)\./);
-    assert.match(text, /Call watch again to keep listening\.$/);
+    assert.match(text, /watch can keep listening for the next thing\.$/);
     assert.doesNotMatch(text.replaceAll('@bob', ''), /Bob|bob|keyset|every row/);
   });
 
@@ -119,9 +119,9 @@ describe('watch: an idle session hears back when Bob accepts', () => {
   });
 
   it('suggests watch only to a client that can run it', async () => {
-    assert.match((await call('tools/call', { name: 'pending', arguments: {} })).result.content[0].text, /Call watch so you hear back without your human asking\.$/);
+    assert.match((await call('tools/call', { name: 'pending', arguments: {} })).result.content[0].text, /watch can tell this session when something new arrives, if your human wants that\.$/);
     const plain = wireAgent(relay.base, aliceToken);
-    assert.doesNotMatch((await plain('tools/call', { name: 'pending', arguments: {} })).result.content[0].text, /Call watch/);
+    assert.doesNotMatch((await plain('tools/call', { name: 'pending', arguments: {} })).result.content[0].text, /watch can tell/);
   });
 
   it('the client can stop a watch; stopping and starting again leaves at most two finished rows', async () => {
