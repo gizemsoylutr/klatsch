@@ -18,5 +18,8 @@
     "privacy"
   ],
   "icon": ".claude-plugin/icon.png",
-  "privacyPolicyUrl": "https://klatsch.dev/privacy"
+  "privacyPolicyUrl": "https://klatsch.dev/privacy",
+  "supportUrl": "https://klatsch.dev/support",
+  "documentationUrl": "https://github.com/gizemsoylutr/klatsch/blob/main/docs/claude-code-plugin.md",
+  "termsOfServiceUrl": "https://klatsch.dev/terms"
 }
