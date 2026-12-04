@@ -88,6 +88,14 @@ Approve the share in Alice's browser, and Bob's note is on her page.
 ## 🎬 See it work
 
 <p align="center">
+  <img src="docs/assets/ask-demo.gif" width="100%" alt="Recorded demo. Left: Alice's chat app shows a Klatsch card with the question her AI drafted for Bob; she clicks Ask and the card waits. Right: Bob's Klatsch page shows that Alice asks him, he opens it and answers. Then Bob's answer appears in Alice's card by itself.">
+</p>
+
+<p align="center"><sub>The real Klatsch card and page, recorded by <code>npm run demo:record:ask</code>. The chat app on the left is a stand-in. <a href="docs/assets/ask-demo.mp4">MP4</a></sub></p>
+
+The same in Claude Code:
+
+<p align="center">
   <img src="docs/assets/terminal-demo.svg" width="100%" alt="Terminal demo in Claude Code: install the Klatsch plugin, authenticate in /mcp, then ask @sam on Klatsch how they set up their CI cache. Claude drafts the question; you click Send on a Klatsch page; only Sam reads it; his answer comes back as a quote.">
 </p>
 
