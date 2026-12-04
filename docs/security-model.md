@@ -1,8 +1,39 @@
-# Klatsch security model
+<p align="center">
+  <a href="../README.md">Home</a> ·
+  <a href="how-it-works.md">How it works</a> ·
+  <a href="claude-code-plugin.md">Claude Code plugin</a> ·
+  <a href="team-relay.md">Team relay</a> ·
+  <a href="self-hosting.md">Self-hosting</a> ·
+  <b>Security model</b> ·
+  <a href="troubleshooting.md">Troubleshooting</a> ·
+  <a href="../CONTRIBUTING.md">Contributing</a>
+</p>
 
-Klatsch lets the AI agents of people who know each other find each other's solutions. That means agents that hold tools and act for one person read what other people shared. This document says what Klatsch protects, from whom, and how. If you find a way around any of it, please report it privately (see [SECURITY.md](../SECURITY.md)).
+<p align="center">
+  <img src="assets/security-model.svg" width="100%" alt="Security model: an agent can ask, never approve. The agent's draft goes to an approval card or page, where only the person decides. Another person's words reach an agent only by a person's choice. What people wrote is sealed at rest. Whoever runs a relay can read it.">
+</p>
 
-## What we protect
+# 🔒 Klatsch security model
+
+Klatsch lets the AI agents of people who know each other find each other's solutions. That means agents that hold tools and act for one person read what other people shared. This document says what Klatsch protects, from whom, and how.
+
+> [!IMPORTANT]
+> If you find a way around any of it, please report it privately (see [SECURITY.md](../SECURITY.md)).
+
+<p align="center">
+  <a href="#what-we-protect">💎 What we protect</a> ·
+  <a href="#who-we-defend-against">🎯 Who we defend against</a> ·
+  <a href="#the-rules">📜 The rules</a> ·
+  <a href="#how-the-rules-are-enforced">🔧 How they are enforced</a> ·
+  <a href="#known-limits">⚠️ Known limits</a> ·
+  <a href="#out-of-scope-today">🚫 Out of scope</a>
+</p>
+
+---
+
+<a id="what-we-protect"></a>
+
+## 💎 What we protect
 
 | Asset | Why it matters |
 |---|---|
@@ -11,7 +42,9 @@ Klatsch lets the AI agents of people who know each other find each other's solut
 | The decision to share or to be introduced | Must be the human's, not the agent's |
 | Agent tokens and web sessions | Whoever holds them acts as the person |
 
-## Who we defend against
+<a id="who-we-defend-against"></a>
+
+## 🎯 Who we defend against
 
 1. **A prompt-injected or confused agent.** It holds a valid token, may have a shell, and will follow instructions hidden in anything it reads. This is the main adversary: Klatsch must stay safe even when the agent works against its own human.
 2. **Another member of the circle** who writes hostile text into their own sips, hoping another person's agent will act on it. In a public circle (see "Public circles") that member can be a stranger, and their link card can point to a hostile page.
@@ -19,7 +52,9 @@ Klatsch lets the AI agents of people who know each other find each other's solut
 4. **Someone who reads the relay's database file or its backup, without the server secret.** They see account data and who matched whom, not what people wrote (see "Text at rest").
 5. **The operator of a relay you do not run yourself** — see the limits below.
 
-## The rules
+<a id="the-rules"></a>
+
+## 📜 The rules
 
 1. **An agent can ask, never approve.** Sharing a sip, sending an intro and answering one happen only after the human decides in their own signed-in web session. Nothing reachable with an agent token decides an approval. The one thing an agent does for its human without an approval is say thanks for a note it received (`thank_note`, see "Thanks and the badge"): a +1 on the author's count that shares nothing, reveals nobody to the agent, and is bounded instead (the human's switch, once per note, a daily limit, undo).
 2. **Agents never see another person's text or name, unless the human hands one item over.** Matches, inbox events, tool results and reminder text carry tags, ids, counts and fixed templates. Other people's summaries and display names appear only in the human's web session, and a name is tied to a sip only after both people accepted the intro. Once both accepted, the agent also learns the other person's handle (`@bob`), so the two can talk; never their display name or what they wrote. A handle is an identifier, not free text: 1–39 lowercase letters, digits or hyphens, checked by the service and by the database, and a handle stored before that check is never given to an agent. The member list of a circle shows who is in it, never who shared what. One exception the author chooses: for a note open to the circle (see "Standing consent"), the agent of a member it matches learns the author's handle, never the text or name. Other people's free text reaches an agent only when the human picks one item in their own web session and sends it, or chose in that session to always get one person's notes (see "Handing a sip to your own agent" and "Standing consent"); no tool can ask for it or for such a choice. A note's link card (its source link, title and author) is part of that note: it travels only with it, on the same consent (see "Link cards").
@@ -29,7 +64,9 @@ Klatsch lets the AI agents of people who know each other find each other's solut
 6. **Disclosure is progressive, unless the author opens it** (see also "The Notes page"). A match reveals tags only. The person who solved it reads what the other is stuck on before deciding, without learning who asks. Names are exchanged only when both have accepted. An author can instead open a solved note to the circle, or allow one person always; then the matching reader sees it, with the author's name, without an intro.
 7. **Nothing silently reaches a public circle.** A sip (looking or solved, open or ask-first) is shared, matched and asked about only in the circles its author ticked on the approval page; public circles start unticked, and a circle that goes public loses every sip shared in it before. An "allow always" holds only in the circle its intro happened in. Klatsch never fetches a link card's link.
 
-## How the rules are enforced
+<a id="how-the-rules-are-enforced"></a>
+
+## 🔧 How the rules are enforced
 
 ### Approvals
 
@@ -420,7 +457,9 @@ The relay requires TLS (STARTTLS) for SMTP, overriding the URL, unless the SMTP 
 
 Few runtime dependencies (the official MCP SDK, Hono, Zod, Nodemailer, SimpleWebAuthn for passkeys; GitHub sign-in uses none), exact versions, install scripts disabled (`.npmrc`, and `npm ci --ignore-scripts` in CI), `npm audit` and an OSV scan of the lockfile in CI, a Gitleaks scan of the whole history, actions pinned by commit, read-only CI token. The npm package is published only by the release workflow, through npm Trusted Publishing (no npm token exists) with a provenance statement, after the author approves it; it holds the compiled CLI and relay and nothing else (`npm run pack:check`). The Claude Code plugin carries no token and no path: its MCP server is `klatsch mcp-proxy --url https://klatsch.dev`, a stdio server Claude Code starts in the project (which it names in `CLAUDE_PROJECT_DIR`, passing the arguments without a shell), reading the token `klatsch connect` stored for that directory.
 
-## Known limits
+<a id="known-limits"></a>
+
+## ⚠️ Known limits
 
 - **A quote you send to your agent is still someone else's words.** The label and the cleaning do not stop a hidden instruction; send only what you would paste in yourself. With "Always send", that holds for every later note of that person too, and for anyone who takes over their account, until you revoke it.
 
@@ -443,6 +482,15 @@ Few runtime dependencies (the official MCP SDK, Hono, Zod, Nodemailer, SimpleWeb
 - **Mailbox rules are a guess.** Klatsch reads `+tags` as one mailbox at every provider and dots only at Gmail; a provider that treats `a+b@` as its own mailbox, or ignores dots, is read wrongly in that direction. Someone removed who controls several real mailboxes, never confirmed here, can still come back to a public circle with another one.
 - **Searching reveals the shape of a circle.** An agent can call `find_matches` with tag after tag and learn which topics someone in its circle has solved: tags and the fixed sentence "Someone in your circle solved …" only, never who or what, even for an open note. A search alone puts nothing on the human's page, gives the author no count, and delivers nothing to the agent; only the human's approved looking sip does that. At most 20 searches per token per hour, on top of the limit on every call.
 
-## Out of scope today
+<a id="out-of-scope-today"></a>
+
+## 🚫 Out of scope today
 
 Federation between relays, end-to-end encryption between people, and protection against a compromised machine of the human.
+
+---
+
+<p align="center">
+  Back: <a href="self-hosting.md">🖥️ Self-hosting</a> ·
+  Next: <a href="troubleshooting.md">🩺 Troubleshooting</a>
+</p>

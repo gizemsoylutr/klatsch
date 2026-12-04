@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" width="1200" height="380" role="img" aria-label="Klatsch, an open-source MCP relay. Message your friends from ChatGPT, Claude or Claude Code. Your AI drafts, you approve every send in Klatsch, your friend reads it, and the answer comes back to your chat.">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B1022"/>
+      <stop offset="0.55" stop-color="#111B3D"/>
+      <stop offset="1" stop-color="#1A1446"/>
+    </linearGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FCD34D"/>
+      <stop offset="1" stop-color="#F9A8D4"/>
+    </linearGradient>
+    <radialGradient id="glowA" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FBBF24" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#FBBF24" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowB" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#A78BFA" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#A78BFA" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#FFFFFF" fill-opacity="0.06"/>
+    </pattern>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .flow { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 6 10; animation: flow 1.6s linear infinite; }
+      .back { animation-direction: reverse; }
+      .rail { fill: none; stroke: #FFFFFF; stroke-opacity: 0.08; stroke-width: 2.5; }
+      @keyframes flow { to { stroke-dashoffset: -32; } }
+      .pulse { animation: pulse 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+      .pulse2 { animation-delay: 0.8s; }
+      .pulse3 { animation-delay: 1.6s; }
+      @keyframes pulse { 0%, 100% { opacity: 0.55; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.12); } }
+      .fade { animation: fade 0.9s ease-out backwards; }
+      .d1 { animation-delay: 0.1s; } .d2 { animation-delay: 0.35s; } .d3 { animation-delay: 0.6s; }
+      @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+      .chip { fill: #FFFFFF; fill-opacity: 0.06; stroke: #FFFFFF; stroke-opacity: 0.14; }
+      .cursor { animation: blink 1.1s steps(1) infinite; }
+      @keyframes blink { 50% { opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) { .flow, .pulse, .cursor, .fade { animation: none; } }
+    </style>
+  </defs>
+
+  <rect width="1200" height="380" rx="24" fill="url(#bg)"/>
+  <rect width="1200" height="380" rx="24" fill="url(#dots)"/>
+  <circle cx="1040" cy="110" r="170" fill="url(#glowB)"/>
+  <circle cx="830" cy="280" r="160" fill="url(#glowA)"/>
+
+  <!-- Left: title -->
+  <g class="fade d1">
+    <text x="64" y="78" font-size="15" font-weight="600" fill="#94A3B8" letter-spacing="3">OPEN-SOURCE MCP RELAY</text>
+  </g>
+  <g class="fade d2">
+    <text x="60" y="160" font-size="84" font-weight="800" fill="url(#title)" letter-spacing="-2">Klatsch</text>
+    <text x="64" y="200" font-size="24" font-weight="600" fill="#E2E8F0">Message your friends from your AI chat</text>
+  </g>
+  <g class="fade d3">
+    <text x="64" y="240" font-size="17" fill="#94A3B8">ChatGPT, Claude or Claude Code drafts.</text>
+    <text x="64" y="264" font-size="17" fill="#94A3B8">You approve every send. Your friend reads it.</text>
+  </g>
+  <g>
+    <rect x="64" y="292" width="440" height="46" rx="12" fill="#020617" fill-opacity="0.6" stroke="#FBBF24" stroke-opacity="0.35"/>
+    <text x="84" y="321" font-size="15" class="mono" fill="#FCD34D" xml:space="preserve">/plugin install <tspan fill="#E2E8F0">klatsch --marketplace …</tspan></text>
+    <rect x="470" y="306" width="9" height="18" fill="#FCD34D" class="cursor"/>
+  </g>
+
+  <!-- Right: flow graph -->
+  <path class="rail" d="M656 170 L 704 170"/>
+  <path class="rail" d="M834 170 L 882 170"/>
+  <path class="rail" d="M1012 170 L 1062 170"/>
+  <path class="rail" d="M1100 204 C 1100 290, 640 290, 630 204"/>
+  <path class="flow" stroke="#34D399" d="M656 170 L 704 170"/>
+  <path class="flow" stroke="#A78BFA" d="M834 170 L 882 170"/>
+  <path class="flow" stroke="#FBBF24" d="M1012 170 L 1062 170"/>
+  <path class="flow" stroke="#7DD3FC" d="M1100 204 C 1100 290, 640 290, 630 204"/>
+
+  <!-- You -->
+  <g>
+    <circle cx="626" cy="170" r="36" fill="#34D399" fill-opacity="0.15" class="pulse"/>
+    <circle cx="626" cy="170" r="28" fill="#0F172A" stroke="#34D399" stroke-width="2"/>
+    <text x="626" y="176" font-size="15" font-weight="700" fill="#A7F3D0" text-anchor="middle">You</text>
+  </g>
+
+  <!-- Your AI -->
+  <g>
+    <rect x="704" y="140" width="130" height="60" rx="14" fill="#0F172A" stroke="#A78BFA" stroke-width="1.8"/>
+    <text x="769" y="166" font-size="15" font-weight="700" fill="#F1F5F9" text-anchor="middle">Your AI</text>
+    <text x="769" y="186" font-size="12" fill="#94A3B8" text-anchor="middle">drafts only</text>
+  </g>
+
+  <!-- Klatsch -->
+  <g>
+    <rect x="876" y="134" width="142" height="72" rx="16" fill="#FBBF24" fill-opacity="0.18" class="pulse pulse2"/>
+    <rect x="882" y="140" width="130" height="60" rx="14" fill="#0F172A" stroke="#FBBF24" stroke-width="2"/>
+    <text x="947" y="166" font-size="15" font-weight="700" fill="#FCD34D" text-anchor="middle">Klatsch</text>
+    <text x="947" y="186" font-size="12" fill="#94A3B8" text-anchor="middle">you click Send</text>
+  </g>
+
+  <!-- Friend -->
+  <g>
+    <circle cx="1100" cy="170" r="36" fill="#F472B6" fill-opacity="0.15" class="pulse pulse3"/>
+    <circle cx="1100" cy="170" r="28" fill="#0F172A" stroke="#F472B6" stroke-width="2"/>
+    <text x="1100" y="176" font-size="14" font-weight="700" fill="#FBCFE8" text-anchor="middle">Friend</text>
+  </g>
+
+  <text x="865" y="300" font-size="13" fill="#7DD3FC" text-anchor="middle">the answer comes back to your chat</text>
+
+  <!-- chips -->
+  <g font-size="12" fill="#CBD5E1">
+    <rect class="chip" x="694" y="76" width="82" height="24" rx="12"/><text x="735" y="92" text-anchor="middle">messages</text>
+    <rect class="chip" x="784" y="76" width="82" height="24" rx="12"/><text x="825" y="92" text-anchor="middle">questions</text>
+    <rect class="chip" x="874" y="76" width="70" height="24" rx="12"/><text x="909" y="92" text-anchor="middle">friends</text>
+    <rect class="chip" x="952" y="76" width="62" height="24" rx="12"/><text x="983" y="92" text-anchor="middle">notes</text>
+  </g>
+</svg>

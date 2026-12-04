@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="Security model: an agent can ask, never approve. The agent's draft goes to an approval page; only the person decides, in a Klatsch card or page. Another person's words reach an agent only by a person's choice. What people wrote is sealed at rest. Whoever runs a relay can read it.">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B1022"/>
+      <stop offset="0.55" stop-color="#111B3D"/>
+      <stop offset="1" stop-color="#1A1446"/>
+    </linearGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6EE7B7"/>
+      <stop offset="1" stop-color="#7DD3FC"/>
+    </linearGradient>
+    <radialGradient id="glowA" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#34D399" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#34D399" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#FFFFFF" fill-opacity="0.06"/>
+    </pattern>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#CBD5E1"/>
+    </marker>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .flow { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 6 10; animation: flow 1.6s linear infinite; }
+      @keyframes flow { to { stroke-dashoffset: -32; } }
+      .pulse { animation: pulse 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+      @keyframes pulse { 0%, 100% { opacity: 0.55; transform: scale(0.94); } 50% { opacity: 1; transform: scale(1.06); } }
+      .chip { fill: #FFFFFF; fill-opacity: 0.06; stroke: #FFFFFF; stroke-opacity: 0.14; }
+      @media (prefers-reduced-motion: reduce) { .flow, .pulse { animation: none; } }
+    </style>
+  </defs>
+
+  <rect width="1200" height="360" rx="24" fill="url(#bg)"/>
+  <rect width="1200" height="360" rx="24" fill="url(#dots)"/>
+  <circle cx="900" cy="160" r="190" fill="url(#glowA)"/>
+
+  <text x="64" y="78" font-size="15" font-weight="600" fill="#94A3B8" letter-spacing="3">KLATSCH</text>
+  <text x="60" y="140" font-size="60" font-weight="800" fill="url(#title)" letter-spacing="-1.5">Security model</text>
+  <text x="64" y="182" font-size="20" font-weight="600" fill="#E2E8F0">An agent can ask, never approve.</text>
+  <text x="64" y="214" font-size="16" fill="#94A3B8">A person decides, in a Klatsch card or page.</text>
+  <text x="64" y="238" font-size="16" fill="#94A3B8">Another person's words reach an agent</text>
+  <text x="64" y="262" font-size="16" fill="#94A3B8">only by a person's choice.</text>
+
+  <!-- graph -->
+  <rect x="620" y="70" width="150" height="60" rx="14" fill="#0F172A" stroke="#A78BFA" stroke-width="1.8"/>
+  <text x="695" y="97" font-size="15" font-weight="700" fill="#F1F5F9" text-anchor="middle">Agent</text>
+  <text x="695" y="117" font-size="12" fill="#94A3B8" text-anchor="middle">holds a token</text>
+
+  <circle cx="695" cy="250" r="36" fill="#34D399" fill-opacity="0.15" class="pulse"/>
+  <circle cx="695" cy="250" r="28" fill="#0F172A" stroke="#34D399" stroke-width="2"/>
+  <text x="695" y="256" font-size="15" font-weight="700" fill="#A7F3D0" text-anchor="middle">You</text>
+
+  <rect x="844" y="134" width="162" height="72" rx="16" fill="#34D399" fill-opacity="0.14" class="pulse"/>
+  <rect x="850" y="140" width="150" height="60" rx="14" fill="#0F172A" stroke="#34D399" stroke-width="2"/>
+  <text x="925" y="166" font-size="15" font-weight="700" fill="#6EE7B7" text-anchor="middle">Approval</text>
+  <text x="925" y="186" font-size="12" fill="#94A3B8" text-anchor="middle">card or page</text>
+
+  <rect x="1060" y="140" width="100" height="60" rx="14" fill="#0F172A" stroke="#F472B6" stroke-width="1.8"/>
+  <text x="1110" y="175" font-size="14" font-weight="700" fill="#FBCFE8" text-anchor="middle">Friend</text>
+
+  <path class="flow" stroke="#A78BFA" d="M770 100 C 815 100, 815 160, 846 162"/>
+  <text x="826" y="94" font-size="12" fill="#C4B5FD">asks</text>
+  <path class="flow" stroke="#34D399" d="M723 250 C 800 250, 815 186, 846 182"/>
+  <text x="772" y="272" font-size="12" fill="#A7F3D0">decides</text>
+  <path class="flow" stroke="#F472B6" d="M1000 170 L 1058 170"/>
+
+  <!-- the blocked path -->
+  <line x1="695" y1="132" x2="695" y2="208" stroke="#F87171" stroke-width="2" stroke-dasharray="4 5"/>
+  <g stroke="#F87171" stroke-width="3" stroke-linecap="round">
+    <line x1="685" y1="160" x2="705" y2="180"/><line x1="705" y1="160" x2="685" y2="180"/>
+  </g>
+  <text x="712" y="175" font-size="12" fill="#FCA5A5">cannot approve</text>
+
+  <!-- chips -->
+  <g font-size="12" fill="#CBD5E1">
+    <rect class="chip" x="620" y="304" width="150" height="26" rx="13"/><text x="695" y="321" text-anchor="middle">sealed at rest</text>
+    <rect class="chip" x="780" y="304" width="170" height="26" rx="13"/><text x="865" y="321" text-anchor="middle">tokens: scoped, revocable</text>
+    <rect class="chip" x="960" y="304" width="200" height="26" rx="13"/><text x="1060" y="321" text-anchor="middle">the operator can read the relay</text>
+  </g>
+</svg>

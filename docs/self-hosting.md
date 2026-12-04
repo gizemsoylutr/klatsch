@@ -1,25 +1,66 @@
-# Running your own Klatsch relay
+<p align="center">
+  <a href="../README.md">Home</a> ·
+  <a href="how-it-works.md">How it works</a> ·
+  <a href="claude-code-plugin.md">Claude Code plugin</a> ·
+  <a href="team-relay.md">Team relay</a> ·
+  <b>Self-hosting</b> ·
+  <a href="security-model.md">Security model</a> ·
+  <a href="troubleshooting.md">Troubleshooting</a> ·
+  <a href="../CONTRIBUTING.md">Contributing</a>
+</p>
+
+<p align="center">
+  <img src="assets/self-hosting.svg" width="100%" alt="Your own relay: your team reaches one small server over HTTPS. Caddy serves HTTPS, the Klatsch relay keeps one SQLite database, Litestream copies it to an S3-compatible bucket at another provider. The server secret goes to your password manager, never to the bucket.">
+</p>
+
+# 🖥️ Running your own Klatsch relay
 
 One small server runs three containers: the relay, Caddy in front of it (HTTPS with automatic certificates) and Litestream, which copies the SQLite database continuously to object storage. The reference instance at https://klatsch.dev runs exactly this stack. Files: [`deploy/`](../deploy).
 
-The relay keeps everything in one SQLite database and writes from one process, so it runs as a single instance. Do not start two relays on the same data.
+> [!WARNING]
+> The relay keeps everything in one SQLite database and writes from one process, so it runs as a single instance. Do not start two relays on the same data.
 
-For the short way, see [a relay for your team](team-relay.md): `sh deploy/setup.sh` does the first start below. Prepare the server first either way.
+> [!TIP]
+> For the short way, see [a relay for your team](team-relay.md): `sh deploy/setup.sh` does the first start below. Prepare the server first either way.
 
-## What you need
+<p align="center">
+  <a href="#what-you-need">🧰 Needs</a> ·
+  <a href="#prepare-the-server">🛡️ Prepare</a> ·
+  <a href="#first-start">🚀 First start</a> ·
+  <a href="#email-notifications-and-sign-in-links-optional">✉️ Email</a> ·
+  <a href="#sign-in-with-github-optional">🐙 GitHub</a> ·
+  <a href="#sign-in-with-google-optional">🔵 Google</a> ·
+  <a href="#guest-mode-optional">🎟️ Guests</a> ·
+  <a href="#privacy-and-terms-pages-optional">📄 Privacy</a> ·
+  <a href="#semantic-matching-optional">🧠 Semantic</a> ·
+  <a href="#backups">💾 Backups</a> ·
+  <a href="#restore-and-the-drill">🔁 Restore</a> ·
+  <a href="#upgrades">⬆️ Upgrades</a> ·
+  <a href="#watching-it">👀 Watching</a>
+</p>
+
+---
+
+<a id="what-you-need"></a>
+
+## 🧰 What you need
 
 - A Linux VPS (1 vCPU, 1 GB RAM is plenty) with Docker Engine and the Compose plugin.
 - A domain name.
 - An S3-compatible bucket at a different provider from the server, with an access key limited to that bucket. Turn on object versioning if the provider offers it. The backup holds personal data (see [Backups](#backups)): pick an EU provider that signs a data processing agreement (DPA) and encrypts at rest.
 
-## Prepare the server
+<a id="prepare-the-server"></a>
+
+## 🛡️ Prepare the server
 
 1. **SSH:** key-only login. In `/etc/ssh/sshd_config`: `PasswordAuthentication no`, `PermitRootLogin no`; restart `sshd`.
 2. **Firewall:** allow 22/tcp, 80/tcp, 443/tcp and 443/udp (HTTP/3); deny everything else incoming. With `ufw`: `ufw default deny incoming && ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443 && ufw enable`. Docker publishes ports past `ufw`; the stack publishes only Caddy's 80 and 443.
 3. **Updates:** `apt install unattended-upgrades` and enable it (`dpkg-reconfigure -plow unattended-upgrades`). It installs security updates for the host, but does not reboot (set `Unattended-Upgrade::Automatic-Reboot` or reboot when `/var/run/reboot-required` appears) and does not touch container images: Caddy and Litestream move only when you change their pinned versions in `compose.yml`.
 4. **DNS:** an `A` record (and `AAAA` if the server has IPv6) for your domain pointing to the server, and a `CAA` record that lets only Let's Encrypt issue certificates: `example.org. CAA 0 issue "letsencrypt.org"`.
 
-## First start
+<a id="first-start"></a>
+
+## 🚀 First start
 
 ```sh
 sudo mkdir -p /opt/klatsch && sudo chown "$USER" /opt/klatsch
@@ -64,7 +105,9 @@ and pastes the token when asked. The `klatsch` command is the npm package of the
 
 Email is optional; see the next section. It brings notifications and sign-in by email.
 
-## Email: notifications and sign-in links (optional)
+<a id="email-notifications-and-sign-in-links-optional"></a>
+
+## ✉️ Email: notifications and sign-in links (optional)
 
 With SMTP, people get content-free notifications at a confirmed address, and the sign-in page shows "Email me a sign-in link" next to "Sign in with GitHub": someone with a confirmed address gets a link that signs them in, and someone new at an invite or public join link gets a link that leads back to joining. Without SMTP neither shows. What is sent, to whom, and the limits: [security model](security-model.md#sign-in-by-email).
 
@@ -99,7 +142,9 @@ The relay sends at most 250 sign-in links a day to people already here and 60 to
 
 Every mail carries Klatsch's own `List-Unsubscribe` header, pointing to Settings. A provider such as Brevo adds its own to mail without one, and a click on that one blocks the address at the provider, so sign-in links would stop arriving as well. After you change providers, check a received mail's headers (in Gmail, *Show original*) to see that ours is the one that arrives.
 
-## Sign in with GitHub (optional)
+<a id="sign-in-with-github-optional"></a>
+
+## 🐙 Sign in with GitHub (optional)
 
 Without it (and without email), people sign in only with login links you make over SSH (`klatsch login`). With a GitHub OAuth App, the sign-in page shows "Sign in with GitHub". A GitHub account becomes a person on the relay only when it joins a circle by an invite link from a member; signing in alone makes nobody. What is asked, kept and refused: [security model](security-model.md#sign-in-with-github).
 
@@ -138,7 +183,9 @@ Send new people an invite link from the Circle page. They open it, sign in with 
 
 To turn it off, empty both variables and restart; people who signed in with GitHub then need a login link (`klatsch login --user <handle>`).
 
-## Sign in with Google (optional)
+<a id="sign-in-with-google-optional"></a>
+
+## 🔵 Sign in with Google (optional)
 
 Like GitHub's: a person is made only on joining by an invite or a public link, and is found by Google's account id, never by address. It needs an address Google marks verified. An address someone here already has is refused and told to connect Google in Settings, so nothing links by address.
 
@@ -148,19 +195,25 @@ Like GitHub's: a person is made only on joining by an invite or a public link, a
 
 The relay then also connects out to `oauth2.googleapis.com`. While the consent screen is in *testing*, only test users you list can sign in; publish it when you open up.
 
-## Guest mode (optional)
+<a id="guest-mode-optional"></a>
+
+## 🎟️ Guest mode (optional)
 
 `KLATSCH_GUEST=1` adds "Try it without an account" to the landing and sign-in pages. One click makes a guest for five hours. It makes a friend link; a friend who opens it joins as a guest with one click, and the two write to each other. Guests and accounts never meet: a guest's link joins guests only, and a guest joins no account's link or circle. A guest cannot add an email address, passkey, GitHub or Google, or send files; it sends at most 30 messages and 5 questions and makes at most 3 friend links. It can connect a chat app or an agent, and their tokens go with it. When its hours are up, the next request deletes it with its circles and everything in them. One network makes at most 3 guests an hour and 10 a day, and at most 300 live at once.
 
 `KLATSCH_ASK_LINK_TOOLS=1` turns on the agent tools for Ask links, `ask_people` and `ask_link_answers`. Ask links themselves (the menu page, and the answer page anyone with a link opens) work without it. The tools are off by default so that a chat app directory that reviewed your tool list sees the same list until you choose to add them.
 
-## Privacy and terms pages (optional)
+<a id="privacy-and-terms-pages-optional"></a>
+
+## 📄 Privacy and terms pages (optional)
 
 A relay open to other people needs a privacy notice, and Google asks for both links before it publishes a sign-in. Set `KLATSCH_OPERATOR_NAME`, `KLATSCH_OPERATOR_EMAIL` and `KLATSCH_OPERATOR_PROCESSORS` (one sentence naming who hosts, backs up and mails for you) in `.env`, and the relay serves `/privacy` and `/terms`, linked from its landing page. Without them, the pages do not exist.
 
 They are a starting point in plain words, written for this software's defaults, and are not legal advice: read them and have them checked for your situation. Their retention promise needs your bucket to keep old file versions no longer than the backup does: on Backblaze, set the bucket's lifecycle rule to keep only the last version. With semantic matching on, add that to your notice.
 
-## Semantic matching (optional)
+<a id="semantic-matching-optional"></a>
+
+## 🧠 Semantic matching (optional)
 
 Off by default. On, a looking sip and a note in the same private circle can match on what they say, without a shared tag, and the approval page tells people so. Read [what it changes](security-model.md#semantic-matching) first, and tell your circle: it changes what your relay does with their words.
 
@@ -172,7 +225,9 @@ RUN npm install --omit=dev --no-save --ignore-scripts @huggingface/transformers@
 
 Then set `KLATSCH_SEMANTIC=1` for the relay. At the first comparison the model file is fetched from Hugging Face into `models/` in the data dir, once. If the library is missing the relay says so at start and keeps matching by tags. Sips approved before you turned it on are not compared. Turning it off stops all comparing at the next start; the vectors stay in the database until their sips are retired or expire.
 
-## Backups
+<a id="backups"></a>
+
+## 💾 Backups
 
 Litestream replicates every change within seconds, takes a full snapshot daily and keeps seven days ([`litestream.yml`](../deploy/litestream.yml)).
 
@@ -191,7 +246,9 @@ sh deploy/save-secret.sh <user>@<server>     # on your own computer: to the clip
 
 or, on the server, `docker compose exec -T klatsch base64 /data/secret`, which prints it.
 
-## Restore (and the drill)
+<a id="restore-and-the-drill"></a>
+
+## 🔁 Restore (and the drill)
 
 Do this once before you rely on the relay, and after any change to the backup settings. `sh scripts/deploy-check.sh` runs the same drill locally against MinIO.
 
@@ -209,7 +266,9 @@ docker compose up -d
 
 Then sign in and check your circle is there. Add `-timestamp 2026-10-01T12:00:00Z` to `restore` for a point in time.
 
-## Upgrades
+<a id="upgrades"></a>
+
+## ⬆️ Upgrades
 
 Set `KLATSCH_IMAGE` in `.env` to the new release (a version tag, or better its digest), then:
 
@@ -241,6 +300,15 @@ In the GitHub repository settings:
 3. **Actions → General → Workflow permissions:** read-only for `GITHUB_TOKEN`; the workflow asks for `packages: write` only in the job that pushes the image.
 4. After the first release, make the GHCR package public at launch (see [First start](#first-start)).
 
-## Watching it
+<a id="watching-it"></a>
+
+## 👀 Watching it
 
 Point an uptime monitor (for example a free one at a provider you already use) at `https://<your domain>/`; it answers 200 with one plain line. `docker compose logs litestream` shows replication errors. Caddy writes no access log and no error log on purpose: both would record request URIs, and login (`?t=…`), invite and confirmation links carry one-time secrets. Proxy errors therefore show only as the relay's absence; `docker compose logs klatsch` has the relay's own errors, which never contain URIs.
+
+---
+
+<p align="center">
+  Back: <a href="team-relay.md">🏠 Team relay</a> ·
+  Next: <a href="security-model.md">🔒 Security model</a>
+</p>

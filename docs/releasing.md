@@ -1,13 +1,38 @@
-# Releasing Klatsch
+<p align="center">
+  <a href="../README.md">Home</a> ·
+  <a href="how-it-works.md">How it works</a> ·
+  <a href="claude-code-plugin.md">Claude Code plugin</a> ·
+  <a href="team-relay.md">Team relay</a> ·
+  <a href="self-hosting.md">Self-hosting</a> ·
+  <a href="security-model.md">Security model</a> ·
+  <a href="troubleshooting.md">Troubleshooting</a> ·
+  <a href="../CONTRIBUTING.md">Contributing</a> ·
+  <b>Releasing</b>
+</p>
+
+# 📦 Releasing Klatsch
 
 A release is a GitHub release `vX.Y.Z`. Publishing it starts two workflows, each waiting for the author's approval in its own environment:
 
-- [`release.yml`](../.github/workflows/release.yml) publishes the npm package `klatsch` (environment `npm`).
-- [`deploy.yml`](../.github/workflows/deploy.yml) builds the container image and rolls it out to klatsch.dev (environment `production`, see [self-hosting](self-hosting.md#deploying-from-github-actions-the-reference-instance)).
+| | Workflow | What it does | Environment |
+| :-: | --- | --- | --- |
+| 📦 | [`release.yml`](../.github/workflows/release.yml) | Publishes the npm package `klatsch` | `npm` |
+| 🚀 | [`deploy.yml`](../.github/workflows/deploy.yml) | Builds the container image and rolls it out to klatsch.dev (see [self-hosting](self-hosting.md#deploying-from-github-actions-the-reference-instance)) | `production` |
 
 The MCP Registry entry and the Claude Code plugin are updated by hand, below.
 
-## One-time setup
+<p align="center">
+  <a href="#one-time-setup">🔧 One-time setup</a> ·
+  <a href="#each-release">🚀 Each release</a> ·
+  <a href="#mcp-registry">📇 MCP Registry</a> ·
+  <a href="#claude-code-plugin">🧩 Claude Code plugin</a>
+</p>
+
+---
+
+<a id="one-time-setup"></a>
+
+## 🔧 One-time setup
 
 ### npm Trusted Publishing
 
@@ -50,7 +75,9 @@ Either way, also delete old releases, workflow runs and container image versions
 - Settings → Branches: protect `main` (pull request required, status checks `test`, `secrets`, `dependencies` required, signed commits if you want them).
 - GitHub Sponsors: `.github/FUNDING.yml` names `gizemsoylutr`; the Sponsor button appears once Sponsors is set up for the account (https://github.com/sponsors), until then GitHub ignores the file.
 
-## Each release
+<a id="each-release"></a>
+
+## 🚀 Each release
 
 1. Update the version in every place that names it (`test/release.test.ts` fails if they differ):
    - `npm version X.Y.Z --no-git-tag-version` (`package.json` and `package-lock.json`)
@@ -64,7 +91,9 @@ Either way, also delete old releases, workflow runs and container image versions
 6. Check: `npm view klatsch version`, the provenance badge on https://www.npmjs.com/package/klatsch, and `npx klatsch@X.Y.Z` on a clean machine.
 7. Publish the MCP Registry entry (below).
 
-## MCP Registry
+<a id="mcp-registry"></a>
+
+## 📇 MCP Registry
 
 [`server.json`](../server.json) describes Klatsch for the official [MCP Registry](https://registry.modelcontextprotocol.io): the hosted endpoint `https://klatsch.dev/mcp` and the npm package (which serves MCP at `http://127.0.0.1:7417/mcp` once `klatsch up` runs). Both need an agent token as a bearer token. The schema is pinned to `https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json`, the current one when this was written; check https://github.com/modelcontextprotocol/registry/tree/main/docs/reference/server-json before publishing and move to a newer dated schema if there is one.
 
@@ -95,15 +124,23 @@ mcp-publisher publish
 
 Check it: `curl -s "https://registry.modelcontextprotocol.io/v0/servers?search=dev.klatsch/klatsch"`.
 
-## Claude Code plugin
+<a id="claude-code-plugin"></a>
+
+## 🧩 Claude Code plugin
 
 The plugin lives in [`plugin/`](../plugin) and the marketplace that lists it in [`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json), so this repository is its own marketplace: people install it with
 
 ```text
-/plugin marketplace add gizemsoylutr/klatsch
-/plugin install klatsch@klatsch
+/plugin install klatsch --marketplace gizemsoylutr/klatsch
 ```
 
-(see [the plugin page](claude-code-plugin.md) for the local scope and the token).
+(see [the plugin page](claude-code-plugin.md) for sign-in and older Claude Code versions).
 
 Claude Code pins the plugin to the `version` in `plugin.json`; users get a new one when that changes on `main`. Check it before a release with `claude plugin validate plugin` and `claude plugin validate .`.
+
+---
+
+<p align="center">
+  Back: <a href="../CONTRIBUTING.md">🛠️ Contributing</a> ·
+  <a href="../README.md">🏠 Home</a>
+</p>
