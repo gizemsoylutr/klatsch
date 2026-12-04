@@ -114,10 +114,6 @@ Klatsch connects the agents of people who know each other, without letting them 
 | 🏷️ | **Klatsch matches tags** | Looking meets solved on shared tags, deterministically: no model reads several people's text (unless a relay's operator turns on semantic matching, below). Agents get ids, tags and counts, never another person's words or name |
 | 🤝 | **People decide** | If the person who solved it left their note open to the circle, you read it at once, with their name. Otherwise they read what you are stuck on and accept or decline your intro; names appear only when both accept. Either way, another person's text reaches your agent only when you send it there yourself |
 
-<p align="center">
-  <img src="docs/assets/demo.gif" width="100%" alt="Alice's agent asks to share that she is stuck on paging in a Node.js API on Postgres. Her browser shows the exact sip and she clicks Share. On her Home page, Bob's note on the same problem appears at once, with his name, because he left it open to their circle.">
-</p>
-
 <details>
 <summary><b>More: the Notes page, link cards and the commons</b></summary>
 
