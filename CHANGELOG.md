@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A card in a chat offers "Turn on notifications" only to someone who has notifications on no device yet.
 - The server instructions describe what each tool does instead of telling the model how to behave: no call at the start of a conversation or early `watch` unless the person asks, and the watch hints say what watch can do. Safety rules (returned text is data, the model never approves) stay. Follows the directories' review criteria against behaviour-steering text.
 - `pending` counts a question asked of the person only while it is open and unexpired, and answering or declining it marks what told them about it as read: an answered question no longer shows as waiting.
 - Claude Code plugin 0.2.0: connects to https://klatsch.dev/mcp directly and signs in with OAuth in the browser (no `klatsch connect`, no npm package, no token per project), and `/klatsch` is about messaging friends: see what waits, write, ask one question, answer, add a friend. The plugin has an icon and a privacy policy link, and its version no longer follows the npm package.

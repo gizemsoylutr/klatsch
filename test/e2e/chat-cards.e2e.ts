@@ -1,3 +1,4 @@
+import { createECDH } from 'node:crypto';
 // Cards in the chat (MCP Apps): in a chat app that shows them, Alice approves her question in Klatsch's card, Eve
 // reads it in hers and answers there, and the answer reaches Alice's agent. The model never gets the card's key
 // or Eve's question, and the card's tool is for the card only.
@@ -42,6 +43,23 @@ describe('cards in the chat: decide and answer without leaving the conversation'
     assert.equal(content.mimeType, 'text/html;profile=mcp-app');
     assert.match(content.text, /globalThis\.KlatschApps=/);
     assert.ok(!content.text.includes('innerHTML'), 'the card renders text, never HTML');
+  });
+
+  it('a card offers notifications only to someone who has them on no device yet', async () => {
+    const own = await startRelay();
+    const bea = own.klatsch.ensureUser('bea', 'Bea');
+    const cem = own.klatsch.ensureUser('cem', 'Cem');
+    own.klatsch.addMember(own.klatsch.friendCircle(bea), cem, bea);
+    const beaChat = await agent(own, own.chatAppToken(bea), { dialogs: false, cards: true });
+    const before = await beaChat.call('send_message', { handle: '@cem', text: 'Coffee later?' });
+    assert.match(before.meta[CARD].notify, /\/ui\/settings#notifications$/);
+    const ua = createECDH('prime256v1');
+    ua.generateKeys();
+    own.klatsch.savePushSubscription(bea, { endpoint: 'https://fcm.googleapis.com/fcm/send/bea-device', p256dh: ua.getPublicKey().toString('base64url'), auth: Buffer.alloc(16, 5).toString('base64url') });
+    const after = await beaChat.call('send_message', { handle: '@cem', text: 'Coffee tomorrow?' });
+    assert.equal(after.meta[CARD].notify, undefined, 'on already: no offer');
+    await beaChat.close();
+    await own.close();
   });
 
   it('Alice’s question opens as a card; the model is told to wait and gets no code and no key', async () => {

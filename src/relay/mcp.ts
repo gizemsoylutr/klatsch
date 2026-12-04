@@ -165,7 +165,9 @@ export function buildMcpServer(klatsch: Klatsch, secret: Buffer, authInfo: AuthI
     delete (shown as Record<string, unknown>).approve_url;
     delete (shown as Record<string, unknown>).code;
     // A guest sends no files: its cards offer no picker.
-    const withNotify = { ...card, ...(klatsch.isGuest(caller()) ? { pick: false } : {}), notify: `${base}/ui/settings#notifications` };
+    // Notifications are offered only to someone with none on any device yet: once on, the offer is noise.
+    const offer = klatsch.pushSubscriptionsOf(caller()).length === 0 ? { notify: `${base}/ui/settings#notifications` } : {};
+    const withNotify = { ...card, ...(klatsch.isGuest(caller()) ? { pick: false } : {}), ...offer };
     return { ...result, content: [{ type: 'text', text: JSON.stringify(shown) }], structuredContent: shown, _meta: { ...(result._meta ?? {}), [CARD_META]: withNotify } };
   };
   /** A conversation as the card shows it: the last 30 messages, files as links to the person's Klatsch page. */
